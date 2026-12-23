@@ -1,0 +1,138 @@
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { BottomNav, type ActiveTab } from './components/BottomNav';
+import { CekActModal } from './components/CekActModal';
+import { DailyTab } from './components/DailyTab';
+import { TransactionSheet } from './components/TransactionSheet';
+import { useLedgerStore } from './hooks/useLedgerStore';
+import type { Transaction } from './types/finance';
+import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
+
+const RecapTab = lazy(() => import('./components/RecapTab'));
+
+export function App() {
+  const {
+    state,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    toggleTransactionLock,
+    toggleDateLock,
+    updateInitialBalance,
+    setMonthlyCheckpoint,
+    importState,
+  } = useLedgerStore();
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('daily');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
+  const [sheetOpen, setSheetOpen] = useState<boolean>(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [cekActOpen, setCekActOpen] = useState<boolean>(false);
+
+  const currentLedger = useMemo(
+    () => computeMonthlyLedger(state, selectedMonth),
+    [state, selectedMonth]
+  );
+
+  const handleOpenAdd = () => {
+    setEditingTx(null);
+    setSheetOpen(true);
+  };
+
+  const handleEditTransaction = (tx: Transaction) => {
+    setEditingTx(tx);
+    setSheetOpen(true);
+  };
+
+  const handleSaveTransaction = (
+    txInput: Omit<Transaction, 'id' | 'createdAt'>,
+    existingId?: string
+  ) => {
+    if (existingId) {
+      const existing = state.transactions.find((t) => t.id === existingId);
+      if (existing) {
+        updateTransaction({
+          ...existing,
+          ...txInput,
+        });
+      }
+    } else {
+      addTransaction(txInput);
+    }
+  };
+
+  const handleCreateAdjustment = (diff: number, date: string) => {
+    addTransaction({
+      date,
+      type: 'adjustment',
+      title: 'Penyesuaian Selisih Kas',
+      amount: diff,
+      account: 'wallet',
+      category: 'Slh',
+      isLocked: false,
+    });
+  };
+
+  return (
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-[var(--bg-app)] text-[var(--ink-primary)] transition-colors">
+      <main className="w-full max-w-lg mx-auto px-3.5 sm:px-4 pt-3 pb-32 overflow-x-clip">
+        {activeTab === 'daily' ? (
+          <DailyTab
+            state={state}
+            selectedMonth={selectedMonth}
+            onChangeMonth={setSelectedMonth}
+            onEditTransaction={handleEditTransaction}
+            onToggleTxLock={toggleTransactionLock}
+            onToggleDateLock={toggleDateLock}
+            onOpenAdd={handleOpenAdd}
+            onOpenCekAct={() => setCekActOpen(true)}
+            onOpenCheckpoint={() => setActiveTab('recap')}
+          />
+        ) : (
+          <Suspense
+            fallback={
+              <div className="bg-[var(--surface-card)] rounded-3xl p-6 text-center text-xs text-[var(--ink-muted)]">
+                Memuat ringkasan rekap...
+              </div>
+            }
+          >
+            <RecapTab
+              state={state}
+              selectedMonth={selectedMonth}
+              onChangeMonth={setSelectedMonth}
+              onUpdateInitialBalance={updateInitialBalance}
+              onSetMonthlyCheckpoint={setMonthlyCheckpoint}
+              onImportState={importState}
+            />
+          </Suspense>
+        )}
+      </main>
+
+      <BottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenAdd={handleOpenAdd}
+      />
+
+      {sheetOpen && (
+        <TransactionSheet
+          key={editingTx?.id ?? 'new'}
+          editingTx={editingTx}
+          onClose={() => setSheetOpen(false)}
+          onSave={handleSaveTransaction}
+          onDelete={deleteTransaction}
+        />
+      )}
+
+      {cekActOpen && (
+        <CekActModal
+          selectedMonth={selectedMonth}
+          systemWalletBalance={currentLedger.closingBalance.wallet}
+          onClose={() => setCekActOpen(false)}
+          onCreateAdjustment={handleCreateAdjustment}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

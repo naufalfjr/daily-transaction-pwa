@@ -1,0 +1,795 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Flame,
+  Lock,
+  SlidersHorizontal,
+  Table2,
+  Unlock,
+  X,
+} from 'lucide-react';
+import {
+  getCategoryColor,
+  getCategoryMeta,
+  USER_EXPENSE_CATEGORIES,
+} from '../constants/categories';
+import type { ExpenseCategoryCode, Transaction } from '../types/finance';
+import {
+  formatCompactIDR,
+  formatIDR,
+  formatMonthLabel,
+  type MonthlyLedgerSummary,
+} from '../utils/ledger';
+import { CategoryIcon } from './CategoryIcon';
+
+type AccountFilter = 'all' | 'mbank' | 'wallet';
+
+interface DayGroup {
+  date: string;
+  items: Transaction[];
+  allLocked: boolean;
+  totalExpense: number;
+}
+
+interface WeekGroup {
+  id: string; // W1..W5
+  label: string;
+  rangeLabel: string;
+  days: DayGroup[];
+  txCount: number;
+  totalExpense: number;
+}
+
+interface ArchiveFeedViewProps {
+  selectedMonth: string;
+  ledger: MonthlyLedgerSummary;
+  onEditTransaction: (tx: Transaction) => void;
+  onToggleTxLock: (id: string) => void;
+  onToggleDateLock: (date: string, locked: boolean) => void;
+  onSwitchToTable: () => void;
+  onOpenCheckpoint: () => void;
+}
+
+const MONTH_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+function formatShortDayHeader(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(date);
+}
+
+function getTxSubtitle(tx: Transaction): string {
+  if (tx.type === 'expense') {
+    const cat = getCategoryMeta(tx.category);
+    const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
+    return `${cat.label} (${cat.shortLabel}) · ${acc}`;
+  }
+  if (tx.type === 'income') {
+    const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
+    return `Masuk (${tx.incomeTag ?? 'Lainnya'}) · ${acc}`;
+  }
+  if (tx.type === 'withdrawal') {
+    return 'Tarik Tunai · MBank ke Wallet';
+  }
+  const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
+  return `Selisih Kas (Slh) · ${acc}`;
+}
+
+function getTxAmountDisplay(tx: Transaction): { text: string; toneClass: string } {
+  if (tx.type === 'income') {
+    return { text: `+${formatIDR(Math.abs(tx.amount))}`, toneClass: 'text-[var(--accent)]' };
+  }
+  if (tx.type === 'expense') {
+    return { text: `-${formatIDR(Math.abs(tx.amount))}`, toneClass: 'text-[var(--danger)]' };
+  }
+  if (tx.type === 'withdrawal') {
+    return { text: formatIDR(Math.abs(tx.amount)), toneClass: 'text-[var(--ink-primary)]' };
+  }
+  if (tx.amount >= 0) {
+    return { text: `+${formatIDR(tx.amount)}`, toneClass: 'text-[#495D5A]' };
+  }
+  return { text: `-${formatIDR(Math.abs(tx.amount))}`, toneClass: 'text-[#495D5A]' };
+}
+
+function getWeekNumber(dateStr: string): number {
+  const day = Number(dateStr.slice(8, 10));
+  if (day <= 7) return 1;
+  if (day <= 14) return 2;
+  if (day <= 21) return 3;
+  if (day <= 28) return 4;
+  return 5;
+}
+
+function getWeekRangeLabel(weekNum: number, monthKey: string): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const year = Number(yStr);
+  const monthIdx = Number(mStr) - 1;
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+  const start = (weekNum - 1) * 7 + 1;
+  const end = Math.min(weekNum * 7, daysInMonth);
+  const mShort = MONTH_SHORT_ID[monthIdx] ?? mStr;
+  return start === end ? `${start} ${mShort}` : `${start}–${end} ${mShort}`;
+}
+
+export function ArchiveFeedView({
+  selectedMonth,
+  ledger,
+  onEditTransaction,
+  onToggleTxLock,
+  onToggleDateLock,
+  onSwitchToTable,
+  onOpenCheckpoint,
+}: ArchiveFeedViewProps) {
+  const [selectedCategory, setSelectedCategory] = useState<ExpenseCategoryCode | null>(null);
+  const [accountFilter, setAccountFilter] = useState<AccountFilter>('all');
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+  const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
+  const dayRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const allMonthLocked =
+    ledger.monthTransactions.length > 0 &&
+    ledger.monthTransactions.every((t) => t.isLocked);
+  const hasAnyCheckpoint = ledger.hasCheckpoint.mbank || ledger.hasCheckpoint.wallet;
+  const netFlow = ledger.totalIncome - ledger.totalExpense + ledger.totalAdjustment;
+
+  // Ringkasan kategori diurutkan dari pengeluaran terbesar agar pendorong utama langsung terbaca
+  const categoryPulse = useMemo(() => {
+    const totals = new Map<ExpenseCategoryCode, number>();
+    let grandTotal = 0;
+
+    for (const tx of ledger.monthTransactions) {
+      if (tx.type !== 'expense') continue;
+      if (accountFilter === 'mbank' && tx.account !== 'mbank') continue;
+      if (accountFilter === 'wallet' && tx.account === 'mbank') continue;
+      const code = (tx.category ?? 'Kns') as ExpenseCategoryCode;
+      const amt = Math.abs(tx.amount);
+      totals.set(code, (totals.get(code) ?? 0) + amt);
+      grandTotal += amt;
+    }
+
+    const items = USER_EXPENSE_CATEGORIES.map((cat) => {
+      const amount = totals.get(cat.code) ?? 0;
+      const pct = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
+      const token = getCategoryColor(cat.code);
+      return {
+        code: cat.code,
+        shortLabel: cat.shortLabel,
+        label: cat.label,
+        amount,
+        pct,
+        color: token.barColor,
+        token,
+      };
+    }).sort((a, b) => b.amount - a.amount);
+
+    return { items, grandTotal };
+  }, [ledger.monthTransactions, accountFilter]);
+
+  // Hari terboros sesuai filter akun aktif
+  const biggestDay = useMemo(() => {
+    const dailyExpense = new Map<string, number>();
+    for (const tx of ledger.monthTransactions) {
+      if (tx.type !== 'expense') continue;
+      if (accountFilter === 'mbank' && tx.account !== 'mbank') continue;
+      if (accountFilter === 'wallet' && tx.account === 'mbank') continue;
+      const amt = Math.abs(tx.amount);
+      dailyExpense.set(tx.date, (dailyExpense.get(tx.date) ?? 0) + amt);
+    }
+
+    let bestDate: string | null = null;
+    let bestAmount = 0;
+    for (const [date, amount] of dailyExpense.entries()) {
+      if (amount > bestAmount) {
+        bestAmount = amount;
+        bestDate = date;
+      }
+    }
+    return bestDate ? { date: bestDate, amount: bestAmount } : null;
+  }, [ledger.monthTransactions, accountFilter]);
+
+  const filteredTransactions = useMemo(() => {
+    return ledger.monthTransactions.filter((tx) => {
+      if (accountFilter === 'mbank') {
+        if (tx.type !== 'withdrawal' && tx.account !== 'mbank') return false;
+      } else if (accountFilter === 'wallet') {
+        if (tx.type !== 'withdrawal' && tx.account === 'mbank') return false;
+      }
+      if (selectedCategory) {
+        if (tx.type !== 'expense' || (tx.category ?? 'Kns') !== selectedCategory) return false;
+      }
+      return true;
+    });
+  }, [ledger.monthTransactions, accountFilter, selectedCategory]);
+
+  const filteredTotals = useMemo(() => {
+    let expense = 0;
+    let income = 0;
+    for (const tx of filteredTransactions) {
+      if (tx.type === 'expense') expense += Math.abs(tx.amount);
+      else if (tx.type === 'income') income += Math.abs(tx.amount);
+    }
+    return { count: filteredTransactions.length, expense, income };
+  }, [filteredTransactions]);
+
+  const weekGroups = useMemo<WeekGroup[]>(() => {
+    const weekMap = new Map<number, Map<string, Transaction[]>>();
+
+    for (const tx of filteredTransactions) {
+      const w = getWeekNumber(tx.date);
+      let dayMap = weekMap.get(w);
+      if (!dayMap) {
+        dayMap = new Map();
+        weekMap.set(w, dayMap);
+      }
+      const list = dayMap.get(tx.date);
+      if (list) list.push(tx);
+      else dayMap.set(tx.date, [tx]);
+    }
+
+    const weekNumbers = Array.from(weekMap.keys()).sort((a, b) => b - a);
+    return weekNumbers.map((wNum) => {
+      const dayMap = weekMap.get(wNum)!;
+      const dates = Array.from(dayMap.keys()).sort((a, b) => b.localeCompare(a));
+      const days: DayGroup[] = dates.map((date) => {
+        const items = dayMap.get(date)!;
+        const totalExpense = items.reduce((sum, tx) => {
+          if (tx.type === 'expense') return sum + Math.abs(tx.amount);
+          if (tx.type === 'adjustment' && tx.amount < 0) return sum + Math.abs(tx.amount);
+          return sum;
+        }, 0);
+        return {
+          date,
+          items,
+          allLocked: items.every((t) => t.isLocked),
+          totalExpense,
+        };
+      });
+
+      const txCount = days.reduce((s, d) => s + d.items.length, 0);
+      const totalExpense = days.reduce((s, d) => s + d.totalExpense, 0);
+
+      return {
+        id: `W${wNum}`,
+        label: `W${wNum}`,
+        rangeLabel: getWeekRangeLabel(wNum, selectedMonth),
+        days,
+        txCount,
+        totalExpense,
+      };
+    });
+  }, [filteredTransactions, selectedMonth]);
+
+  const handleToggleCategory = (code: ExpenseCategoryCode) => {
+    setSelectedCategory((prev) => (prev === code ? null : code));
+  };
+
+  const handleFocusBiggestDay = () => {
+    if (!biggestDay) return;
+    setSelectedCategory(null);
+    const weekId = `W${getWeekNumber(biggestDay.date)}`;
+    setCollapsedWeeks((prev) => ({ ...prev, [weekId]: false }));
+    setExpandedDates((prev) => ({ ...prev, [biggestDay.date]: true }));
+
+    requestAnimationFrame(() => {
+      const el = dayRefs.current[biggestDay.date];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  };
+
+  const toggleDate = (date: string) => {
+    setExpandedDates((prev) => ({ ...prev, [date]: !prev[date] }));
+  };
+
+  const toggleWeek = (weekId: string) => {
+    setCollapsedWeeks((prev) => ({ ...prev, [weekId]: !prev[weekId] }));
+  };
+
+  const hasFilter = selectedCategory !== null || accountFilter !== 'all';
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Strip Ringkasan Bulan (terbuka & tipografis, flat-tactile border) */}
+      <section
+        aria-label={`Ringkasan arsip ${formatMonthLabel(selectedMonth)}`}
+        className="pt-1 pb-3 border-b border-[#D8D0BC] flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 tabular-nums min-w-0">
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)]">Masuk</p>
+            <p className="text-xs font-bold text-[var(--accent)]">
+              +{formatCompactIDR(ledger.totalIncome)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)]">Keluar</p>
+            <p className="text-xs font-bold text-[var(--danger)]">
+              -{formatCompactIDR(ledger.totalExpense)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)]">Arus bersih</p>
+            <p
+              className={`text-xs font-bold ${
+                netFlow >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+              }`}
+            >
+              {netFlow > 0 ? `+${formatCompactIDR(netFlow)}` : formatCompactIDR(netFlow)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+              allMonthLocked ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
+            }`}
+          >
+            {allMonthLocked ? (
+              <>
+                <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Terkunci</span>
+              </>
+            ) : (
+              <>
+                <Unlock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Arsip</span>
+              </>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={onOpenCheckpoint}
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              hasAnyCheckpoint
+                ? 'bg-[#C96A2B] text-white'
+                : 'bg-[var(--surface-card)] text-[var(--ink-primary)] hover:text-[var(--accent)]'
+            }`}
+            aria-label="Atur checkpoint saldo bulan ini di tab Rekap"
+          >
+            <SlidersHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>Checkpoint</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Ringkasan Kategori Interaktif (flat color-block tanpa border & shadow) */}
+      <section
+        aria-label="Proporsi pengeluaran per kategori"
+        className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3.5"
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--ink-primary)]">Ringkasan Kategori</h2>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
+              {selectedCategory
+                ? `Filter ${getCategoryMeta(selectedCategory).label} aktif`
+                : `Total keluar ${formatIDR(categoryPulse.grandTotal)}`}
+            </p>
+          </div>
+          {selectedCategory && (
+            <button
+              type="button"
+              onClick={() => setSelectedCategory(null)}
+              className="inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-lg bg-[var(--accent)] text-[11px] font-semibold text-white"
+            >
+              <X className="w-3 h-3" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+
+        {/* Segmented Bar Tebal h-3 */}
+        <div
+          className="h-3 w-full rounded-full bg-[#ECE6D6] overflow-hidden flex gap-0.5 p-0.5"
+          role="presentation"
+        >
+          {categoryPulse.grandTotal > 0 ? (
+            categoryPulse.items
+              .filter((item) => item.amount > 0)
+              .map((item) => {
+                const isActive = selectedCategory === item.code;
+                const isDimmed = selectedCategory !== null && !isActive;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => handleToggleCategory(item.code)}
+                    style={{
+                      width: `${Math.max(item.pct, 3)}%`,
+                      backgroundColor: item.color,
+                    }}
+                    className={`h-full rounded-sm transition-all ${
+                      isActive
+                        ? 'ring-2 ring-[#182221] opacity-100'
+                        : isDimmed
+                          ? 'opacity-25'
+                          : 'opacity-100'
+                    }`}
+                    aria-label={`Filter kategori ${item.label} ${formatIDR(item.amount)}`}
+                    title={`${item.label}: ${formatIDR(item.amount)}`}
+                  />
+                );
+              })
+          ) : (
+            <div className="w-full h-full rounded-full bg-[#D8D0BC]" />
+          )}
+        </div>
+
+        {/* Compact pill 2 kolom flat (tanpa border & shadow) */}
+        <div className="grid grid-cols-2 gap-2 min-w-0">
+          {categoryPulse.items.map((item) => {
+            const isActive = selectedCategory === item.code;
+            const hasSpend = item.amount > 0;
+            const pctLabel = hasSpend ? `${Math.round(item.pct)}%` : '0%';
+            return (
+              <button
+                key={item.code}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => handleToggleCategory(item.code)}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: item.token.solidBg,
+                        color: item.token.solidText,
+                      }
+                    : {
+                        backgroundColor: item.token.softBg,
+                        color: item.token.softText,
+                      }
+                }
+                className="flex items-center justify-between gap-2 px-3 py-2.5 min-w-0 min-h-[40px] rounded-2xl text-left transition-transform active:scale-95"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: isActive ? item.token.solidText : item.token.barColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-bold truncate">{item.shortLabel}</span>
+                  <span className="text-[11px] font-medium tabular-nums shrink-0 opacity-80">
+                    {pctLabel}
+                  </span>
+                </span>
+                <span className="text-xs font-bold tabular-nums shrink-0">
+                  {hasSpend ? formatCompactIDR(item.amount) : '0'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Filter Akun & Badge Terboros Coral Solid (flat) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Filter akun"
+            className="inline-flex items-center bg-[var(--surface-card)] rounded-2xl p-1"
+          >
+            {(
+              [
+                { id: 'all', label: 'Semua' },
+                { id: 'mbank', label: 'MBank' },
+                { id: 'wallet', label: 'Wallet' },
+              ] as { id: AccountFilter; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={accountFilter === opt.id}
+                onClick={() => setAccountFilter(opt.id)}
+                className={`px-3 min-h-[32px] rounded-xl text-xs font-semibold transition-colors ${
+                  accountFilter === opt.id
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {biggestDay && (
+            <button
+              type="button"
+              onClick={handleFocusBiggestDay}
+              className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-2xl bg-[var(--danger)] text-xs font-semibold text-white active:scale-95 transition-transform"
+            >
+              <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Terboros {biggestDay.date.slice(8, 10)}{' '}
+                {MONTH_SHORT_ID[Number(biggestDay.date.slice(5, 7)) - 1]}{' '}
+                <strong className="tabular-nums font-bold">
+                  -{formatCompactIDR(biggestDay.amount)}
+                </strong>
+              </span>
+            </button>
+          )}
+        </div>
+
+        {hasFilter && (
+          <div className="flex items-center justify-between px-1 text-xs text-[var(--ink-muted)] tabular-nums">
+            <span>
+              Menampilkan <strong className="text-[var(--ink-primary)]">{filteredTotals.count} tx</strong>
+              {filteredTotals.expense > 0 && ` · Keluar -${formatIDR(filteredTotals.expense)}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory(null);
+                setAccountFilter('all');
+              }}
+              className="font-semibold text-[var(--accent)] hover:underline"
+            >
+              Reset filter
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Riwayat Mingguan (W1–W5) terbuka di atas canvas, hairline divider di dalam minggu */}
+      {weekGroups.length === 0 ? (
+        <div className="bg-[var(--surface-card)] border border-[#E6E0CE] rounded-2xl p-6 text-center">
+          <p className="text-sm font-semibold text-[var(--ink-primary)]">
+            Tidak ada transaksi yang cocok dengan filter
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Ubah pilihan kategori atau akun untuk melihat riwayat bulan ini.
+          </p>
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory(null);
+                setAccountFilter('all');
+              }}
+              className="mt-3 px-4 min-h-[38px] rounded-xl border border-[#E6E0CE] bg-[#FAF6EB] text-xs font-semibold text-[var(--accent)]"
+            >
+              Tampilkan Semua
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {weekGroups.map((week) => {
+            const weekCollapsed = Boolean(collapsedWeeks[week.id]);
+            return (
+              <section key={week.id} className="space-y-1.5">
+                {/* Header minggu langsung di atas canvas #F6F3E7 agar ritme lega */}
+                <button
+                  type="button"
+                  onClick={() => toggleWeek(week.id)}
+                  aria-expanded={!weekCollapsed}
+                  className="w-full px-1 py-1 flex items-center justify-between gap-2 text-left group"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {weekCollapsed ? (
+                      <ChevronRight
+                        className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronDown
+                        className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="text-xs font-semibold text-[var(--accent)] shrink-0">
+                      {week.label}
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                      {week.rangeLabel}
+                    </span>
+                    <span className="text-xs text-[var(--ink-muted)] shrink-0">
+                      · {week.txCount} tx
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-[var(--danger)] tabular-nums shrink-0">
+                    {week.totalExpense > 0 ? `-${formatCompactIDR(week.totalExpense)}` : 'Rp0'}
+                  </span>
+                </button>
+
+                {/* Satu permukaan flat #FFFDF7 per minggu dengan hairline divider */}
+                {!weekCollapsed && (
+                  <div className="bg-[var(--surface-card)] rounded-3xl divide-y divide-[#ECE6D6] overflow-hidden">
+                    {week.days.map((day) => {
+                      const isExpanded = Boolean(expandedDates[day.date]);
+                      const expenseLabel =
+                        day.totalExpense > 0 ? `-${formatIDR(day.totalExpense)}` : 'Rp0';
+
+                      return (
+                        <div
+                          key={day.date}
+                          ref={(el) => {
+                            dayRefs.current[day.date] = el;
+                          }}
+                        >
+                          <div className="flex items-center justify-between pl-3.5 pr-2 py-1.5 hover:bg-[#FCF9F2] transition-colors">
+                            <button
+                              type="button"
+                              onClick={() => toggleDate(day.date)}
+                              aria-expanded={isExpanded}
+                              className="flex-1 min-w-0 flex items-center gap-2 text-left min-h-[40px]"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown
+                                  className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <ChevronRight
+                                  className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="text-[13px] font-medium text-[var(--ink-primary)] shrink-0">
+                                {formatShortDayHeader(day.date)}
+                              </span>
+                              <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+                                {day.items.length} tx
+                              </span>
+                              <span className="text-[13px] font-semibold text-[var(--danger)] tabular-nums shrink-0 ml-auto pr-1">
+                                {expenseLabel}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onToggleDateLock(day.date, !day.allLocked)}
+                              className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[#F6F3E7]"
+                              aria-label={
+                                day.allLocked
+                                  ? `Buka kunci semua transaksi tanggal ${day.date}`
+                                  : `Kunci semua transaksi tanggal ${day.date}`
+                              }
+                            >
+                              {day.allLocked ? (
+                                <Lock className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                              ) : (
+                                <Unlock className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="bg-[#FCF9F2] border-t border-[#ECE6D6] divide-y divide-[#ECE6D6]">
+                              {day.items.map((tx) => {
+                                const amt = getTxAmountDisplay(tx);
+                                const isCorrection =
+                                  tx.type === 'adjustment' || tx.category === 'Slh';
+                                const catColor =
+                                  tx.type === 'expense' || tx.type === 'adjustment'
+                                    ? getCategoryColor(tx.category)
+                                    : null;
+                                return (
+                                  <div
+                                    key={tx.id}
+                                    className={`flex items-center gap-2.5 ${
+                                      isCorrection
+                                        ? 'bg-[#E6ECEA] px-4 py-3'
+                                        : 'pl-9 pr-2 py-2'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditTransaction(tx)}
+                                      className="flex-1 min-w-0 flex items-center gap-2.5 text-left min-h-[38px]"
+                                    >
+                                      <span
+                                        style={
+                                          catColor
+                                            ? {
+                                                backgroundColor: catColor.softBg,
+                                                color: catColor.softText,
+                                              }
+                                            : undefined
+                                        }
+                                        className={`w-8 h-8 rounded-xl shrink-0 inline-flex items-center justify-center ${
+                                          catColor
+                                            ? ''
+                                            : tx.type === 'income'
+                                              ? 'bg-[#DDF1EB] text-[#0C4746]'
+                                              : 'bg-[#EAE7DF] text-[#2E2D2A]'
+                                        }`}
+                                      >
+                                        <CategoryIcon
+                                          type={tx.type}
+                                          category={tx.category}
+                                          className="w-3.5 h-3.5"
+                                        />
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          <p className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                                            {tx.title}
+                                          </p>
+                                          {isCorrection && (
+                                            <span className="px-1.5 py-0.5 rounded bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
+                                              Koreksi
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="text-[11px] text-[var(--ink-muted)] truncate">
+                                          {getTxSubtitle(tx)}
+                                        </p>
+                                      </div>
+                                      <p
+                                        className={`text-[13px] font-semibold tabular-nums shrink-0 ${amt.toneClass}`}
+                                      >
+                                        {amt.text}
+                                      </p>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleTxLock(tx.id)}
+                                      className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-card)]"
+                                      aria-label={
+                                        tx.isLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'
+                                      }
+                                    >
+                                      {tx.isLocked ? (
+                                        <Lock
+                                          className="w-3.5 h-3.5 text-[var(--accent)]"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Unlock
+                                          className="w-3.5 h-3.5 text-[var(--ink-muted)]"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pintas ke Mode Tabel */}
+      <div className="pt-2 flex justify-center">
+        <button
+          type="button"
+          onClick={onSwitchToTable}
+          className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-[#DDD5BF] bg-[var(--surface-card)] hover:bg-[#FAF6EB] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--accent)] transition-colors"
+        >
+          <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Buka Mode Tabel untuk Review Penuh</span>
+        </button>
+      </div>
+    </div>
+  );
+}

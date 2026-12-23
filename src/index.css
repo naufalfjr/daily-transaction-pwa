@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  /* Mars Sparkling (Final Default Theme) */
+  --bg-app: #F1F6F5;
+  --surface-card: #FFFFFF;
+  --ink-primary: #142323;
+  --ink-muted: #4B5D5C;
+  --mbank-bg: #005C47;
+  --mbank-text: #FFFFFF;
+  --wallet-bg: #E0F354;
+  --wallet-text: #142219;
+  --accent: #008C8D;
+  --danger: #D97400;
+
+  --border-subtle: #DCE5E3;
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+
+  /* Centralized Category Tokens (Kns, Trs, Tgh, Rmh, Prb, Top, Kes, Slh) */
+  --cat-kns-soft: #DDF1EB;
+  --cat-kns-solid: #0E7C7B;
+  --cat-trs-soft: #DCEBF2;
+  --cat-trs-solid: #236B8E;
+  --cat-tgh-soft: #F8E0DC;
+  --cat-tgh-solid: #C45246;
+  --cat-rmh-soft: #E3ECE6;
+  --cat-rmh-solid: #3F6F58;
+  --cat-prb-soft: #F6E6D2;
+  --cat-prb-solid: #C96A2B;
+  --cat-top-soft: #E7E2F4;
+  --cat-top-solid: #5E4B9E;
+  --cat-kes-soft: #F5DCE3;
+  --cat-kes-solid: #A63A50;
+  --cat-slh-soft: #EAE7DF;
+  --cat-slh-solid: #5A5852;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-app);
+    color: var(--ink-primary);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  [role="button"],
+  select,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Color-block flat primary action (+ FAB & Simpan) */
+.btn-matcha-tactile {
+  background-color: var(--accent);
+  color: #FFFFFF;
+  transition: transform 100ms ease, filter 120ms ease;
+}
+
+.btn-matcha-tactile:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.btn-matcha-tactile:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Safe area helpers */
+.pb-safe-nav {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.pb-safe-sheet {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-nav-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-matcha-tactile {
+    transition: none;
+  }
+}
