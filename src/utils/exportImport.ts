@@ -134,10 +134,50 @@ export async function shareOrDownloadFile(
   return 'downloaded';
 }
 
-export function serializeBackupJSON(state: LedgerState): string {
+function getLocalTimestampParts(now: Date = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const y = now.getFullYear();
+  const m = pad(now.getMonth() + 1);
+  const d = pad(now.getDate());
+  const hh = pad(now.getHours());
+  const mm = pad(now.getMinutes());
+  const ss = pad(now.getSeconds());
+
+  const offsetMin = -now.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMin);
+  const offH = pad(Math.floor(absMin / 60));
+  const offM = pad(absMin % 60);
+  const utcOffset = `UTC${sign}${offH}:${offM}`;
+  const fileOffset = `UTC${sign}${offH}${offM !== '00' ? offM : ''}`;
+
+  let timeZone: string;
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || utcOffset;
+  } catch {
+    timeZone = utcOffset;
+  }
+
+  return {
+    iso: now.toISOString(),
+    localReadable: `${y}-${m}-${d} ${hh}:${mm}:${ss} ${utcOffset}`,
+    fileStamp: `${y}${m}${d}-${hh}${mm}${ss}-${fileOffset}`,
+    timeZone,
+  };
+}
+
+export function buildBackupJSONFilename(now: Date = new Date()): string {
+  const { fileStamp } = getLocalTimestampParts(now);
+  return `backup-kas-harian-${fileStamp}.json`;
+}
+
+export function serializeBackupJSON(state: LedgerState, now: Date = new Date()): string {
+  const ts = getLocalTimestampParts(now);
   const payload: Record<string, unknown> = {
     version: 1,
-    exportedAt: new Date().toISOString(),
+    exportedAt: ts.iso,
+    exportedAtLocal: ts.localReadable,
+    timeZone: ts.timeZone,
     initialBalance: state.initialBalance,
     transactions: state.transactions,
   };

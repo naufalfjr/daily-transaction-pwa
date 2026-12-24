@@ -76,21 +76,57 @@ function formatShortDayHeader(dateStr: string): string {
   }).format(date);
 }
 
-function getTxSubtitle(tx: Transaction): string {
+function renderTxMeta(tx: Transaction) {
   if (tx.type === 'expense') {
     const cat = getCategoryMeta(tx.category);
+    const token = getCategoryColor(tx.category);
     const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
-    return `${cat.label} (${cat.shortLabel}) · ${acc}`;
+    return (
+      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+        <span
+          style={{ backgroundColor: token.softBg, color: token.softText }}
+          className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none shrink-0"
+        >
+          {cat.shortLabel}
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+      </div>
+    );
   }
   if (tx.type === 'income') {
     const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
-    return `Masuk (${tx.incomeTag ?? 'Lainnya'}) · ${acc}`;
+    return (
+      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+        <span className="px-1.5 py-0.5 rounded-md bg-[#DDF1EB] text-[#0C4746] text-[10px] font-semibold leading-none shrink-0">
+          {tx.incomeTag ?? 'Masuk'}
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+      </div>
+    );
   }
   if (tx.type === 'withdrawal') {
-    return 'Tarik Tunai · MBank ke Wallet';
+    return (
+      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+        <span className="px-1.5 py-0.5 rounded-md bg-[#E3ECF0] text-[#1A3E4D] text-[10px] font-semibold leading-none shrink-0">
+          Tarik Tunai
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)] truncate">MBank ke Wallet</span>
+      </div>
+    );
   }
+  const slh = getCategoryColor('Slh');
   const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
-  return `Selisih Kas (Slh) · ${acc}`;
+  return (
+    <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+      <span
+        style={{ backgroundColor: slh.softBg, color: slh.softText }}
+        className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none shrink-0"
+      >
+        Slh
+      </span>
+      <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+    </div>
+  );
 }
 
 function getTxAmountDisplay(tx: Transaction): { text: string; toneClass: string } {
@@ -733,9 +769,7 @@ export function ArchiveFeedView({
                                             </span>
                                           )}
                                         </div>
-                                        <p className="text-[11px] text-[var(--ink-muted)] truncate">
-                                          {getTxSubtitle(tx)}
-                                        </p>
+                                        {renderTxMeta(tx)}
                                       </div>
                                       <p
                                         className={`text-[13px] font-semibold tabular-nums shrink-0 ${amt.toneClass}`}

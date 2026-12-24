@@ -11,6 +11,7 @@ import {
 import { EXPENSE_CATEGORIES } from '../constants/categories';
 import type { AccountBalance, AccountType, InitialBalance, LedgerState } from '../types/finance';
 import {
+  buildBackupJSONFilename,
   buildMonthlyCSV,
   parseBackupJSON,
   serializeBackupJSON,
@@ -258,10 +259,11 @@ export default function RecapTab({
   };
 
   const handleExportJSON = async () => {
-    const json = serializeBackupJSON(state);
+    const now = new Date();
+    const json = serializeBackupJSON(state, now);
     const result = await shareOrDownloadFile(
       json,
-      `backup-kas-harian-${selectedMonth}.json`,
+      buildBackupJSONFilename(now),
       'application/json'
     );
     if (result === 'shared') {
