@@ -518,13 +518,13 @@ export function ArchiveFeedView({
         </div>
       </section>
 
-      {/* 3. Filter Akun & Badge Terboros Coral Solid (flat) */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 3. Filter Akun & Badge Terboros dalam satu baris */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div
             role="group"
             aria-label="Filter akun"
-            className="inline-flex items-center bg-[var(--surface-card)] rounded-2xl p-1"
+            className="inline-flex items-center bg-[var(--surface-card)] rounded-2xl p-0.5 shrink-0"
           >
             {(
               [
@@ -538,7 +538,7 @@ export function ArchiveFeedView({
                 type="button"
                 aria-pressed={accountFilter === opt.id}
                 onClick={() => setAccountFilter(opt.id)}
-                className={`px-3 min-h-[32px] rounded-xl text-xs font-semibold transition-colors ${
+                className={`px-2.5 min-h-[30px] rounded-xl text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   accountFilter === opt.id
                     ? 'bg-[var(--accent)] text-white'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -553,9 +553,9 @@ export function ArchiveFeedView({
             <button
               type="button"
               onClick={handleFocusBiggestDay}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-2xl bg-[var(--danger)] text-xs font-semibold text-white active:scale-95 transition-transform"
+              className="inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-2xl bg-[var(--danger)] text-[11px] font-semibold text-white whitespace-nowrap shrink-0 active:scale-95 transition-transform"
             >
-              <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>
                 Terboros {biggestDay.date.slice(8, 10)}{' '}
                 {MONTH_SHORT_ID[Number(biggestDay.date.slice(5, 7)) - 1]}{' '}

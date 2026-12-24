@@ -58,6 +58,13 @@ export function App() {
     } else {
       addTransaction(txInput);
     }
+
+    // Pastikan posisi scroll beranda/feed tetap di atas setelah menyimpan transaksi
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
   };
 
   const handleCreateAdjustment = (diff: number, date: string) => {
