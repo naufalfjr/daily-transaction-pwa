@@ -1,6 +1,17 @@
-import { Banknote, CheckCircle2, Landmark } from 'lucide-react';
+import { useState } from 'react';
+import { Banknote, CheckCircle2, Eye, EyeOff, Landmark } from 'lucide-react';
 import type { AccountBalance } from '../types/finance';
 import { formatIDR } from '../utils/ledger';
+
+const HIDE_MBANK_KEY = 'kas_harian_hide_mbank_v1';
+
+function loadHideMbank(): boolean {
+  try {
+    return localStorage.getItem(HIDE_MBANK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 interface BalanceCardsProps {
   closingBalance: AccountBalance;
@@ -15,6 +26,20 @@ export function BalanceCards({
   hasCheckpoint,
   onOpenCekAct,
 }: BalanceCardsProps) {
+  const [hideMbank, setHideMbank] = useState<boolean>(() => loadHideMbank());
+
+  const handleToggleMbankVisibility = () => {
+    setHideMbank((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HIDE_MBANK_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   return (
     <section aria-label="Ringkasan saldo akun" className="grid grid-cols-2 gap-2.5 min-w-0">
       {/* Kartu Saldo MBank - Color-Block Flat */}
@@ -27,17 +52,32 @@ export function BalanceCards({
             <Landmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">MBank</span>
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-current/15 text-[10px] font-semibold shrink-0">
-            <span className="opacity-100">Rekening</span>
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="hidden min-[380px]:inline px-2 py-0.5 rounded-full bg-current/15 text-[10px] font-semibold">
+              Rekening
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleMbankVisibility}
+              aria-pressed={hideMbank}
+              aria-label={hideMbank ? 'Tampilkan saldo MBank' : 'Sembunyikan saldo MBank'}
+              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 inline-flex items-center justify-center active:scale-95 transition-transform"
+            >
+              {hideMbank ? (
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 min-w-0">
           <p className="text-base font-bold tracking-tight tabular-nums truncate">
-            {formatIDR(closingBalance.mbank)}
+            {hideMbank ? 'Rp ••••••••' : formatIDR(closingBalance.mbank)}
           </p>
           <p className="mt-1 text-[11px] font-medium opacity-80 tabular-nums truncate">
-            Awal: {formatIDR(openingBalance.mbank)}
+            Awal: {hideMbank ? 'Rp ••••••••' : formatIDR(openingBalance.mbank)}
           </p>
           {hasCheckpoint?.mbank && (
             <span

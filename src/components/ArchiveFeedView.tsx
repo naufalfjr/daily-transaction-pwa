@@ -76,55 +76,74 @@ function formatShortDayHeader(dateStr: string): string {
   }).format(date);
 }
 
+function renderAccountChip(tx: Transaction) {
+  if (tx.type === 'withdrawal') {
+    return (
+      <span className="px-1.5 py-0.5 rounded-md bg-[#008C8D]/12 text-[#005C47] text-[10px] font-semibold leading-none whitespace-nowrap shrink-0">
+        MBank → Wallet
+      </span>
+    );
+  }
+  if (tx.account === 'mbank') {
+    return (
+      <span className="px-1.5 py-0.5 rounded-md bg-[#005C47]/10 text-[#005C47] text-[10px] font-semibold leading-none whitespace-nowrap shrink-0">
+        MBank
+      </span>
+    );
+  }
+  return (
+    <span className="px-1.5 py-0.5 rounded-md bg-[#E0F354]/45 text-[#142219] text-[10px] font-semibold leading-none whitespace-nowrap shrink-0">
+      Wallet
+    </span>
+  );
+}
+
 function renderTxMeta(tx: Transaction) {
   if (tx.type === 'expense') {
     const cat = getCategoryMeta(tx.category);
     const token = getCategoryColor(tx.category);
-    const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
     return (
-      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+      <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
         <span
           style={{ backgroundColor: token.softBg, color: token.softText }}
           className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none shrink-0"
         >
           {cat.shortLabel}
         </span>
-        <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+        {renderAccountChip(tx)}
       </div>
     );
   }
   if (tx.type === 'income') {
-    const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
     return (
-      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+      <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
         <span className="px-1.5 py-0.5 rounded-md bg-[#DDF1EB] text-[#0C4746] text-[10px] font-semibold leading-none shrink-0">
           {tx.incomeTag ?? 'Masuk'}
         </span>
-        <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+        {renderAccountChip(tx)}
       </div>
     );
   }
   if (tx.type === 'withdrawal') {
     return (
-      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+      <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
         <span className="px-1.5 py-0.5 rounded-md bg-[#E3ECF0] text-[#1A3E4D] text-[10px] font-semibold leading-none shrink-0">
           Tarik Tunai
         </span>
-        <span className="text-[11px] text-[var(--ink-muted)] truncate">MBank ke Wallet</span>
+        {renderAccountChip(tx)}
       </div>
     );
   }
   const slh = getCategoryColor('Slh');
-  const acc = tx.account === 'mbank' ? 'MBank' : 'Wallet';
   return (
-    <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+    <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
       <span
         style={{ backgroundColor: slh.softBg, color: slh.softText }}
         className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none shrink-0"
       >
-        Slh
+        Selisih
       </span>
-      <span className="text-[11px] text-[var(--ink-muted)] truncate">{acc}</span>
+      {renderAccountChip(tx)}
     </div>
   );
 }

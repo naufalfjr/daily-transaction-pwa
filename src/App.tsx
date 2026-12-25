@@ -67,6 +67,17 @@ export function App() {
     });
   };
 
+  const handleSaveBulk = (items: Omit<Transaction, 'id' | 'createdAt'>[]) => {
+    for (const item of items) {
+      addTransaction(item);
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+  };
+
   const handleCreateAdjustment = (diff: number, date: string) => {
     addTransaction({
       date,
@@ -126,6 +137,7 @@ export function App() {
           editingTx={editingTx}
           onClose={() => setSheetOpen(false)}
           onSave={handleSaveTransaction}
+          onSaveBulk={handleSaveBulk}
           onDelete={deleteTransaction}
         />
       )}

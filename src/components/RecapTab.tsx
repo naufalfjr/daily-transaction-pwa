@@ -339,29 +339,71 @@ export default function RecapTab({
         </div>
       )}
 
-      {/* Ringkasan Arus Kas Bulan Ini */}
-      <section aria-label="Ringkasan arus kas" className="grid grid-cols-3 gap-2.5">
-        <div className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-3">
-          <p className="text-[11px] text-[#525853]">Pemasukan</p>
-          <p className="mt-1 text-sm font-semibold text-[#0B6362] tabular-nums truncate">
-            {formatIDR(ledger.totalIncome)}
-          </p>
+      {/* Ringkasan Arus Kas Bulan Ini (2 kolom + 1 baris penuh + bar perbandingan horizontal) */}
+      <section aria-label="Ringkasan arus kas" className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
+            <p className="text-[11px] font-medium text-[var(--ink-muted)]">Pemasukan</p>
+            <p className="mt-1 text-base font-bold text-[#005C47] tabular-nums break-words">
+              {formatIDR(ledger.totalIncome)}
+            </p>
+          </div>
+          <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
+            <p className="text-[11px] font-medium text-[var(--ink-muted)]">Pengeluaran</p>
+            <p className="mt-1 text-base font-bold text-[#C45246] tabular-nums break-words">
+              {formatIDR(ledger.totalExpense)}
+            </p>
+          </div>
         </div>
-        <div className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-3">
-          <p className="text-[11px] text-[#525853]">Pengeluaran</p>
-          <p className="mt-1 text-sm font-semibold text-[#A83D32] tabular-nums truncate">
-            {formatIDR(ledger.totalExpense)}
-          </p>
-        </div>
-        <div className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-3">
-          <p className="text-[11px] text-[#525853]">Arus Bersih</p>
-          <p
-            className={`mt-1 text-sm font-semibold tabular-nums truncate ${
-              netFlow >= 0 ? 'text-[#0B6362]' : 'text-[#A83D32]'
-            }`}
-          >
-            {netFlow > 0 ? `+${formatIDR(netFlow)}` : formatIDR(netFlow)}
-          </p>
+
+        <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--ink-muted)]">Arus Bersih</p>
+            <p
+              className={`text-base font-bold tabular-nums ${
+                netFlow >= 0 ? 'text-[#005C47]' : 'text-[#C45246]'
+              }`}
+            >
+              {netFlow > 0 ? `+${formatIDR(netFlow)}` : formatIDR(netFlow)}
+            </p>
+          </div>
+
+          {/* Bar Perbandingan Horizontal Pemasukan vs Pengeluaran */}
+          {(() => {
+            const totalFlow = ledger.totalIncome + ledger.totalExpense;
+            const incomePct = totalFlow > 0 ? Math.round((ledger.totalIncome / totalFlow) * 100) : 0;
+            const expensePct = totalFlow > 0 ? 100 - incomePct : 0;
+            return (
+              <div className="space-y-1">
+                <div
+                  className="h-2.5 w-full rounded-full bg-[#ECE6D6] overflow-hidden flex gap-0.5"
+                  role="img"
+                  aria-label={`Perbandingan Pemasukan ${incomePct}% dan Pengeluaran ${expensePct}%`}
+                >
+                  {totalFlow > 0 && (
+                    <>
+                      {ledger.totalIncome > 0 && (
+                        <div
+                          className="h-full bg-[#005C47]"
+                          style={{ width: `${Math.max(incomePct, 2)}%` }}
+                        />
+                      )}
+                      {ledger.totalExpense > 0 && (
+                        <div
+                          className="h-full bg-[#C45246]"
+                          style={{ width: `${Math.max(expensePct, 2)}%` }}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-[10px] font-semibold tabular-nums text-[var(--ink-muted)]">
+                  <span>Masuk {incomePct}%</span>
+                  <span>Keluar {expensePct}%</span>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 

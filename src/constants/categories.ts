@@ -75,14 +75,14 @@ export const CATEGORY_COLORS: Record<ExpenseCategoryCode, CategoryColorToken> = 
 };
 
 export const EXPENSE_CATEGORIES: CategoryMeta[] = [
-  { code: 'Kns', label: 'Konsumsi', shortLabel: 'Kns' },
-  { code: 'Trs', label: 'Transport', shortLabel: 'Trs' },
-  { code: 'Prb', label: 'Belanja Pribadi', shortLabel: 'Prb' },
-  { code: 'Rmh', label: 'Kebutuhan Rumah', shortLabel: 'Rmh' },
-  { code: 'Tgh', label: 'Tagihan/Utilitas', shortLabel: 'Tgh' },
-  { code: 'Top', label: 'Top-Up E-Wallet', shortLabel: 'Top' },
-  { code: 'Kes', label: 'Kesehatan', shortLabel: 'Kes' },
-  { code: 'Slh', label: 'Selisih Kas', shortLabel: 'Slh', isSystem: true },
+  { code: 'Kns', label: 'Konsumsi', shortLabel: 'Konsumsi' },
+  { code: 'Trs', label: 'Transport', shortLabel: 'Transport' },
+  { code: 'Prb', label: 'Belanja Pribadi', shortLabel: 'Pribadi' },
+  { code: 'Rmh', label: 'Kebutuhan Rumah', shortLabel: 'Rumah' },
+  { code: 'Tgh', label: 'Tagihan/Utilitas', shortLabel: 'Tagihan' },
+  { code: 'Top', label: 'Top-Up E-Wallet', shortLabel: 'Top-Up' },
+  { code: 'Kes', label: 'Kesehatan', shortLabel: 'Kesehatan' },
+  { code: 'Slh', label: 'Selisih Kas', shortLabel: 'Selisih', isSystem: true },
 ];
 
 export const USER_EXPENSE_CATEGORIES = EXPENSE_CATEGORIES.filter((c) => !c.isSystem);
