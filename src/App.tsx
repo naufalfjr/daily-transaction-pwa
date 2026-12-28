@@ -9,6 +9,7 @@ import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
 import { isEffectivelyLocked, isPastDate } from './utils/uiHelpers';
 
 const RecapTab = lazy(() => import('./components/RecapTab'));
+const InsightTab = lazy(() => import('./components/InsightTab'));
 
 export function App() {
   const {
@@ -133,6 +134,16 @@ export function App() {
             onOpenCekAct={() => setCekActOpen(true)}
             onOpenCheckpoint={() => setActiveTab('recap')}
           />
+        ) : activeTab === 'insight' ? (
+          <Suspense
+            fallback={
+              <div className="bg-[var(--surface-card)] rounded-3xl p-6 text-center text-xs text-[var(--ink-muted)]">
+                Memuat dashboard insight...
+              </div>
+            }
+          >
+            <InsightTab />
+          </Suspense>
         ) : (
           <Suspense
             fallback={
