@@ -6,8 +6,10 @@ import {
   LayoutList,
   Lock,
   Plus,
+  Search,
   Table2,
   Unlock,
+  X,
 } from 'lucide-react';
 import { getCategoryColor, getCategoryMeta } from '../constants/categories';
 import type { Transaction } from '../types/finance';
@@ -21,6 +23,11 @@ import {
   getCurrentMonthKey,
   shiftMonthKey,
 } from '../utils/ledger';
+import {
+  isDateEffectivelyLocked,
+  isEffectivelyLocked,
+  matchesTransactionQuery,
+} from '../utils/uiHelpers';
 import type { LedgerState } from '../types/finance';
 import { ArchiveFeedView } from './ArchiveFeedView';
 import { BalanceCards } from './BalanceCards';
@@ -29,6 +36,7 @@ import { CategoryIcon } from './CategoryIcon';
 interface DailyTabProps {
   state: LedgerState;
   selectedMonth: string;
+  manualUnlockedDates: Record<string, boolean>;
   onChangeMonth: (monthKey: string) => void;
   onEditTransaction: (tx: Transaction) => void;
   onToggleTxLock: (id: string) => void;
@@ -159,6 +167,7 @@ function getTxAmountDisplay(tx: Transaction): { text: string; toneClass: string 
 export function DailyTab({
   state,
   selectedMonth,
+  manualUnlockedDates,
   onChangeMonth,
   onEditTransaction,
   onToggleTxLock,
@@ -168,6 +177,7 @@ export function DailyTab({
   onOpenCheckpoint,
 }: DailyTabProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('feed');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [tableCollapsedDates, setTableCollapsedDates] = useState<Record<string, boolean>>({});
   const [feedExpandOverrides, setFeedExpandOverrides] = useState<Record<string, boolean>>({});
 
@@ -178,9 +188,17 @@ export function DailyTab({
     [state, selectedMonth]
   );
 
+  const filteredTransactions = useMemo(
+    () =>
+      searchQuery.trim()
+        ? ledger.monthTransactions.filter((tx) => matchesTransactionQuery(tx, searchQuery))
+        : ledger.monthTransactions,
+    [ledger.monthTransactions, searchQuery]
+  );
+
   const groupedByDate = useMemo<DateGroup[]>(() => {
     const map = new Map<string, Transaction[]>();
-    for (const tx of ledger.monthTransactions) {
+    for (const tx of filteredTransactions) {
       const list = map.get(tx.date);
       if (list) list.push(tx);
       else map.set(tx.date, [tx]);
@@ -194,11 +212,11 @@ export function DailyTab({
       return {
         date,
         items,
-        allLocked: items.every((t) => t.isLocked),
+        allLocked: isDateEffectivelyLocked(date, items, manualUnlockedDates),
         totalExpense,
       };
     });
-  }, [ledger.monthTransactions]);
+  }, [filteredTransactions, manualUnlockedDates]);
 
   const toggleTableCollapseDate = (date: string) => {
     setTableCollapsedDates((prev) => ({
@@ -294,23 +312,66 @@ export function DailyTab({
         onOpenCekAct={onOpenCekAct}
       />
 
+      {/* Pencarian Transaksi (Feed & Tabel) */}
+      {ledger.monthTransactions.length > 0 && (
+        <div className="relative">
+          <Search
+            className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama, kategori, akun..."
+            aria-label="Cari transaksi"
+            className="w-full pl-10 pr-9 min-h-[40px] rounded-2xl bg-[var(--surface-card)] text-[16px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Bersihkan pencarian"
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-app)] absolute right-2 top-1/2 -translate-y-1/2"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Empty State */}
       {groupedByDate.length === 0 ? (
-        <div className="bg-[var(--surface-card)] border border-[#E6E0CE] rounded-2xl p-6 text-center">
+        <div className="bg-[var(--surface-card)] rounded-3xl p-6 text-center">
           <p className="text-sm font-semibold text-[var(--ink-primary)]">
-            Belum ada transaksi di {formatMonthLabel(selectedMonth)}
+            {searchQuery.trim()
+              ? `Tidak ada transaksi cocok untuk "${searchQuery.trim()}"`
+              : `Belum ada transaksi di ${formatMonthLabel(selectedMonth)}`}
           </p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Catat pengeluaran, pemasukan, atau tarik tunai untuk mulai melacak saldo harian.
+            {searchQuery.trim()
+              ? 'Coba kata kunci lain atau bersihkan pencarian.'
+              : 'Catat pengeluaran, pemasukan, atau tarik tunai untuk mulai melacak saldo harian.'}
           </p>
-          <button
-            type="button"
-            onClick={onOpenAdd}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-semibold btn-matcha-tactile"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Catat Transaksi</span>
-          </button>
+          {searchQuery.trim() ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="mt-4 inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-2xl text-xs font-semibold bg-[var(--bg-app)] text-[var(--accent)]"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Bersihkan Pencarian</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAdd}
+              className="mt-4 inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-semibold btn-matcha-tactile"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Catat Transaksi</span>
+            </button>
+          )}
         </div>
       ) : viewMode === 'feed' && !isCurrentMonth ? (
         /* Mode Feed Bulan Lewat / Arsip */
@@ -318,6 +379,8 @@ export function DailyTab({
           key={selectedMonth}
           selectedMonth={selectedMonth}
           ledger={ledger}
+          searchQuery={searchQuery}
+          manualUnlockedDates={manualUnlockedDates}
           onEditTransaction={onEditTransaction}
           onToggleTxLock={onToggleTxLock}
           onToggleDateLock={onToggleDateLock}
@@ -419,6 +482,7 @@ export function DailyTab({
                     const amt = getTxAmountDisplay(tx);
                     const isCorrection =
                       tx.type === 'adjustment' || tx.category === 'Slh';
+                    const effectiveLocked = isEffectivelyLocked(tx, manualUnlockedDates);
                     const catColor =
                       tx.type === 'expense' || tx.type === 'adjustment'
                         ? getCategoryColor(tx.category)
@@ -480,11 +544,13 @@ export function DailyTab({
 
                         <button
                           type="button"
-                          onClick={() => onToggleTxLock(tx.id)}
+                          onClick={() =>
+                            tx.isLocked ? onToggleTxLock(tx.id) : onToggleDateLock(tx.date, !effectiveLocked)
+                          }
                           className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[#F6F3E7]"
-                          aria-label={tx.isLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'}
+                          aria-label={effectiveLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'}
                         >
-                          {tx.isLocked ? (
+                          {effectiveLocked ? (
                             <Lock className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
                           ) : (
                             <Unlock className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
@@ -511,8 +577,8 @@ export function DailyTab({
         </div>
       ) : (
         /* Mode Tabel Flat Spreadsheet */
-        <div className="bg-[var(--surface-card)] border border-[#E6E0CE] rounded-xl overflow-hidden">
-          <div className="grid grid-cols-[1fr_54px_92px_34px] items-center px-3 py-2 bg-[#FAF6EB] border-b border-[#E6E0CE] text-[11px] font-semibold text-[var(--ink-muted)]">
+        <div className="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden">
+          <div className="grid grid-cols-[1fr_54px_92px_34px] items-center px-3 py-2 bg-[#F6FAF9] border-b border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--ink-muted)]">
             <span>Item / Kat</span>
             <span>Akun</span>
             <span className="text-right">Nominal</span>
@@ -658,11 +724,22 @@ export function DailyTab({
 
                             <button
                               type="button"
-                              onClick={() => onToggleTxLock(tx.id)}
-                              className="inline-flex items-center justify-center h-7 w-7 mx-auto rounded hover:bg-[#F6F3E7]"
-                              aria-label={tx.isLocked ? 'Terkunci' : 'Terbuka'}
+                              onClick={() =>
+                                tx.isLocked
+                                  ? onToggleTxLock(tx.id)
+                                  : onToggleDateLock(
+                                      tx.date,
+                                      !isEffectivelyLocked(tx, manualUnlockedDates)
+                                    )
+                              }
+                              className="inline-flex items-center justify-center h-7 w-7 mx-auto rounded hover:bg-[var(--bg-app)]"
+                              aria-label={
+                                isEffectivelyLocked(tx, manualUnlockedDates)
+                                  ? 'Terkunci'
+                                  : 'Terbuka'
+                              }
                             >
-                              {tx.isLocked ? (
+                              {isEffectivelyLocked(tx, manualUnlockedDates) ? (
                                 <Lock className="w-3 h-3 text-[var(--accent)]" aria-hidden="true" />
                               ) : (
                                 <Unlock className="w-3 h-3 text-[var(--ink-muted)] opacity-50" aria-hidden="true" />

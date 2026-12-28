@@ -47,29 +47,24 @@ export function BalanceCards({
         style={{ backgroundColor: 'var(--mbank-bg)', color: 'var(--mbank-text)' }}
         className="rounded-3xl p-4 flex flex-col justify-between min-w-0 transition-colors"
       >
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold min-w-0">
             <Landmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">MBank</span>
           </span>
-          <div className="flex items-center gap-1 shrink-0">
-            <span className="hidden min-[380px]:inline px-2 py-0.5 rounded-full bg-current/15 text-[10px] font-semibold">
-              Rekening
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleMbankVisibility}
-              aria-pressed={hideMbank}
-              aria-label={hideMbank ? 'Tampilkan saldo MBank' : 'Sembunyikan saldo MBank'}
-              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 inline-flex items-center justify-center active:scale-95 transition-transform"
-            >
-              {hideMbank ? (
-                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleToggleMbankVisibility}
+            aria-pressed={hideMbank}
+            aria-label={hideMbank ? 'Tampilkan saldo MBank' : 'Sembunyikan saldo MBank'}
+            className="w-7 h-7 shrink-0 rounded-full bg-white/15 hover:bg-white/25 inline-flex items-center justify-center active:scale-95 transition-transform"
+          >
+            {hideMbank ? (
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
         <div className="mt-3 min-w-0">

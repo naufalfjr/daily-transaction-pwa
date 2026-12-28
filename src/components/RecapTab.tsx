@@ -8,7 +8,7 @@ import {
   Save,
   Upload,
 } from 'lucide-react';
-import { EXPENSE_CATEGORIES } from '../constants/categories';
+import { EXPENSE_CATEGORIES, getCategoryColor } from '../constants/categories';
 import type { AccountBalance, AccountType, InitialBalance, LedgerState } from '../types/finance';
 import {
   buildBackupJSONFilename,
@@ -76,26 +76,26 @@ function MonthlyCheckpointCard({
   };
 
   return (
-    <section className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-4 space-y-3">
+    <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3">
       <div>
-        <h2 className="text-sm font-semibold text-[#1E2421]">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">
           Sesuaikan / Checkpoint Saldo Bulan Ini
         </h2>
-        <p className="mt-0.5 text-xs text-[#525853]">
-          Opsional untuk menyamakan saldo awal {formatMonthLabel(monthKey)} dengan rekening atau dompet aktual (misalnya setelah impor Excel) tanpa menghapus riwayat bulan sebelumnya. Bulan berikutnya otomatis lanjut dari saldo akhir hasil checkpoint.
+        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          Opsional untuk menyamakan saldo awal {formatMonthLabel(monthKey)} dengan rekening atau dompet aktual tanpa menghapus riwayat bulan sebelumnya. Bulan berikutnya otomatis lanjut dari saldo akhir hasil checkpoint.
         </p>
       </div>
 
       {/* MBank Checkpoint */}
-      <div className="rounded-xl border border-[#C6DFDE] bg-[#F2F9F8] p-3 space-y-2">
+      <div className="rounded-2xl bg-[#005C47]/8 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[#0B6362]">MBank (Rekening)</span>
+          <span className="text-xs font-semibold text-[#005C47]">MBank (Rekening)</span>
           {hasCheckpoint.mbank ? (
-            <span className="px-1.5 py-0.5 rounded bg-[#EAF5F4] border border-[#BBDAD8] text-[10px] font-semibold text-[#0B6362]">
-              Disesuaikan / Checkpoint
+            <span className="px-2 py-0.5 rounded-full bg-[#005C47] text-[10px] font-semibold text-white">
+              Checkpoint
             </span>
           ) : (
-            <span className="text-[11px] text-[#525853] tabular-nums">
+            <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">
               Otomatis: {formatIDR(autoOpening.mbank)}
             </span>
           )}
@@ -108,12 +108,12 @@ function MonthlyCheckpointCard({
             pattern="[0-9]*"
             value={cpMbankDraft}
             onChange={(e) => setCpMbankDraft(e.target.value.replace(/\D/g, ''))}
-            className="flex-1 min-w-0 px-3 py-2 min-h-[40px] rounded-xl border border-[#C6DFDE] bg-[#FFFDF9] text-sm font-semibold text-[#1E2421] tabular-nums focus:border-[#0E7C7B] focus:outline-none"
+            className="flex-1 min-w-0 px-3 py-2 min-h-[40px] rounded-xl bg-white text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#005C47]/35"
           />
           <button
             type="button"
             onClick={() => handleApply('mbank', cpMbankDraft)}
-            className="px-3 min-h-[40px] rounded-xl bg-[#0B6362] text-white text-xs font-semibold hover:brightness-105 active:scale-95 transition-transform shrink-0"
+            className="px-3.5 min-h-[40px] rounded-xl bg-[#005C47] text-white text-xs font-semibold hover:brightness-95 active:scale-95 transition-transform shrink-0"
           >
             Simpan
           </button>
@@ -121,7 +121,7 @@ function MonthlyCheckpointCard({
             <button
               type="button"
               onClick={() => handleReset('mbank')}
-              className="w-10 h-10 rounded-xl border border-[#E6E0CE] bg-[#FFFDF9] text-[#525853] inline-flex items-center justify-center hover:bg-[#F6F3E7] shrink-0"
+              className="w-10 h-10 rounded-xl bg-white text-[var(--ink-muted)] inline-flex items-center justify-center hover:text-[var(--ink-primary)] shrink-0"
               aria-label="Hapus checkpoint MBank bulan ini"
               title="Kembalikan ke otomatis"
             >
@@ -132,15 +132,15 @@ function MonthlyCheckpointCard({
       </div>
 
       {/* Wallet Checkpoint */}
-      <div className="rounded-xl border border-[#EBD4B4] bg-[#FDF6EC] p-3 space-y-2">
+      <div className="rounded-2xl bg-[#E0F354]/30 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[#8A4A12]">Wallet (Cash)</span>
+          <span className="text-xs font-semibold text-[#142219]">Wallet (Cash)</span>
           {hasCheckpoint.wallet ? (
-            <span className="px-1.5 py-0.5 rounded bg-[#FFFDF9] border border-[#E5C9A3] text-[10px] font-semibold text-[#8A4A12]">
-              Disesuaikan / Checkpoint
+            <span className="px-2 py-0.5 rounded-full bg-[#E0F354] text-[10px] font-semibold text-[#142219]">
+              Checkpoint
             </span>
           ) : (
-            <span className="text-[11px] text-[#525853] tabular-nums">
+            <span className="text-[11px] text-[#354434] tabular-nums">
               Otomatis: {formatIDR(autoOpening.wallet)}
             </span>
           )}
@@ -153,12 +153,12 @@ function MonthlyCheckpointCard({
             pattern="[0-9]*"
             value={cpWalletDraft}
             onChange={(e) => setCpWalletDraft(e.target.value.replace(/\D/g, ''))}
-            className="flex-1 min-w-0 px-3 py-2 min-h-[40px] rounded-xl border border-[#EBD4B4] bg-[#FFFDF9] text-sm font-semibold text-[#1E2421] tabular-nums focus:border-[#0E7C7B] focus:outline-none"
+            className="flex-1 min-w-0 px-3 py-2 min-h-[40px] rounded-xl bg-white text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/35"
           />
           <button
             type="button"
             onClick={() => handleApply('wallet', cpWalletDraft)}
-            className="px-3 min-h-[40px] rounded-xl bg-[#8A4A12] text-white text-xs font-semibold hover:brightness-105 active:scale-95 transition-transform shrink-0"
+            className="px-3.5 min-h-[40px] rounded-xl bg-[#008C8D] text-white text-xs font-semibold hover:brightness-95 active:scale-95 transition-transform shrink-0"
           >
             Simpan
           </button>
@@ -166,7 +166,7 @@ function MonthlyCheckpointCard({
             <button
               type="button"
               onClick={() => handleReset('wallet')}
-              className="w-10 h-10 rounded-xl border border-[#EBD4B4] bg-[#FFFDF9] text-[#525853] inline-flex items-center justify-center hover:bg-[#F6F3E7] shrink-0"
+              className="w-10 h-10 rounded-xl bg-white text-[#142219] inline-flex items-center justify-center hover:brightness-95 shrink-0"
               aria-label="Hapus checkpoint Wallet bulan ini"
               title="Kembalikan ke otomatis"
             >
@@ -299,26 +299,26 @@ export default function RecapTab({
   const netFlow = ledger.totalIncome - ledger.totalExpense + ledger.totalAdjustment;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-6">
       {/* Header Bulan */}
       <header className="flex items-center justify-between pt-1">
-        <h1 className="text-lg font-semibold text-[#1E2421]">Rekap & Cadangan</h1>
-        <div className="flex items-center gap-1 bg-[#FFFDF9] border border-[#E6E0CE] rounded-xl p-1 shadow-2xs">
+        <h1 className="text-lg font-bold text-[var(--ink-primary)]">Rekap & Cadangan</h1>
+        <div className="flex items-center gap-0.5 bg-[var(--surface-card)] rounded-2xl p-1">
           <button
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[#1E2421] hover:bg-[#F6F3E7]"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-[var(--ink-primary)] hover:bg-[var(--bg-app)]"
             aria-label="Bulan sebelumnya"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
-          <span className="px-2 text-xs font-semibold text-[#1E2421] min-w-[104px] text-center">
+          <span className="px-2 text-xs font-semibold text-[var(--ink-primary)] min-w-[100px] text-center whitespace-nowrap">
             {formatMonthLabel(selectedMonth)}
           </span>
           <button
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[#1E2421] hover:bg-[#F6F3E7]"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-[var(--ink-primary)] hover:bg-[var(--bg-app)]"
             aria-label="Bulan berikutnya"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -329,10 +329,10 @@ export default function RecapTab({
       {statusMessage && (
         <div
           role="status"
-          className={`rounded-xl px-3.5 py-2.5 text-xs font-medium border ${
+          className={`rounded-2xl px-3.5 py-2.5 text-xs font-semibold ${
             statusMessage.type === 'success'
-              ? 'bg-[#EAF5F4] border-[#9AC4C2] text-[#0B6362]'
-              : 'bg-[#FCEFEB] border-[#EBC3BC] text-[#A83D32]'
+              ? 'bg-[#DDF1EB] text-[#005C47]'
+              : 'bg-[#FCEFEB] text-[#A63B30]'
           }`}
         >
           {statusMessage.text}
@@ -428,34 +428,36 @@ export default function RecapTab({
       )}
 
       {/* Rincian Kategori */}
-      <section className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-4 space-y-3">
-        <h2 className="text-sm font-semibold text-[#1E2421]">Pengeluaran per Kategori</h2>
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">Pengeluaran per Kategori</h2>
         <div className="space-y-2.5">
-          {categoryBreakdown.map((item) => (
-            <div key={item.code} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-2 font-medium text-[#1E2421]">
-                  <CategoryIcon
-                    type={item.code === 'Slh' ? 'adjustment' : 'expense'}
-                    category={item.code}
-                    className="w-3.5 h-3.5 text-[#525853]"
-                  />
-                  <span>
-                    {item.label} ({item.shortLabel})
+          {categoryBreakdown.map((item) => {
+            const token = getCategoryColor(item.code);
+            return (
+              <div key={item.code} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="inline-flex items-center gap-2 font-medium text-[var(--ink-primary)] min-w-0">
+                    <span
+                      style={{ backgroundColor: token.softBg, color: token.softText }}
+                      className="w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0"
+                    >
+                      <CategoryIcon type="expense" category={item.code} className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="truncate">{item.shortLabel}</span>
                   </span>
-                </span>
-                <span className="font-semibold text-[#1E2421] tabular-nums">
-                  {formatIDR(item.amount)}
-                </span>
+                  <span className="font-semibold text-[var(--ink-primary)] tabular-nums shrink-0">
+                    {formatIDR(item.amount)}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-[#ECE6D6] overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${item.ratio}%`, backgroundColor: token.barColor }}
+                  />
+                </div>
               </div>
-              <div className="h-1.5 rounded-full bg-[#F6F3E7] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#0E7C7B]"
-                  style={{ width: `${item.ratio}%` }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -471,18 +473,18 @@ export default function RecapTab({
       />
 
       {/* Saldo Awal Basis (Continuous Ledger) */}
-      <section className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-4">
-        <h2 className="text-sm font-semibold text-[#1E2421]">
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">
           Saldo Awal Basis (Continuous Ledger)
         </h2>
-        <p className="mt-0.5 text-xs text-[#525853]">
+        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
           Angka ini adalah titik awal perhitungan otomatis bulan ke bulan (bukan saldo bulan yang sedang dibuka).
         </p>
 
         <form onSubmit={handleSaveInitial} className="mt-3 space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label htmlFor="init-wallet" className="block text-[11px] font-medium text-[#525853] mb-1">
+              <label htmlFor="init-wallet" className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
                 Wallet Awal (Rp)
               </label>
               <input
@@ -492,11 +494,11 @@ export default function RecapTab({
                 pattern="[0-9]*"
                 value={walletDraft}
                 onChange={(e) => setWalletDraft(e.target.value.replace(/\D/g, ''))}
-                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[#E6E0CE] bg-[#FCF9F2] text-sm font-semibold text-[#1E2421] tabular-nums focus:bg-[#FFFDF9] focus:border-[#0E7C7B] focus:outline-none"
+                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="init-mbank" className="block text-[11px] font-medium text-[#525853] mb-1">
+              <label htmlFor="init-mbank" className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
                 MBank Awal (Rp)
               </label>
               <input
@@ -506,14 +508,14 @@ export default function RecapTab({
                 pattern="[0-9]*"
                 value={mbankDraft}
                 onChange={(e) => setMbankDraft(e.target.value.replace(/\D/g, ''))}
-                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[#E6E0CE] bg-[#FCF9F2] text-sm font-semibold text-[#1E2421] tabular-nums focus:bg-[#FFFDF9] focus:border-[#0E7C7B] focus:outline-none"
+                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full min-h-[44px] rounded-xl bg-[#F6F3E7] hover:bg-[#ECE6D6] border border-[#E6E0CE] text-xs font-semibold text-[#1E2421] inline-flex items-center justify-center gap-1.5"
+            className="w-full min-h-[44px] rounded-2xl bg-[var(--bg-app)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Simpan Saldo Awal</span>
@@ -522,9 +524,9 @@ export default function RecapTab({
       </section>
 
       {/* Export & Backup (iOS Friendly) */}
-      <section className="bg-[#FFFDF9] border border-[#E6E0CE] rounded-2xl p-4 space-y-2.5">
-        <h2 className="text-sm font-semibold text-[#1E2421]">Ekspor & Cadangan Data</h2>
-        <p className="text-xs text-[#525853]">
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-2.5">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">Ekspor & Cadangan Data</h2>
+        <p className="text-xs text-[var(--ink-muted)]">
           Mendukung iOS Share Sheet (Simpan ke File) dan unduhan langsung.
         </p>
 
@@ -532,18 +534,18 @@ export default function RecapTab({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E6E0CE] bg-[#FCF9F2] hover:bg-[#F6F3E7] text-xs font-semibold text-[#1E2421] inline-flex items-center justify-center gap-2"
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#F1F6F5] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-2"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[#0B6362]" aria-hidden="true" />
+            <FileSpreadsheet className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
             <span>Export CSV ({selectedMonth})</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportJSON}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E6E0CE] bg-[#FCF9F2] hover:bg-[#F6F3E7] text-xs font-semibold text-[#1E2421] inline-flex items-center justify-center gap-2"
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#F1F6F5] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-2"
           >
-            <Download className="w-4 h-4 text-[#0B6362]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
             <span>Backup JSON</span>
           </button>
         </div>
@@ -559,7 +561,7 @@ export default function RecapTab({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full min-h-[44px] px-3.5 rounded-xl border border-dashed border-[#D1C8B0] bg-[#FFFDF9] hover:bg-[#FAF6EB] text-xs font-semibold text-[#525853] inline-flex items-center justify-center gap-2"
+          className="w-full min-h-[44px] px-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-white text-xs font-semibold text-[var(--ink-muted)] inline-flex items-center justify-center gap-2"
         >
           <Upload className="w-4 h-4" aria-hidden="true" />
           <span>Pulihkan dari Backup JSON</span>

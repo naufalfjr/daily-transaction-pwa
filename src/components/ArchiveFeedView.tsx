@@ -21,6 +21,11 @@ import {
   formatMonthLabel,
   type MonthlyLedgerSummary,
 } from '../utils/ledger';
+import {
+  isDateEffectivelyLocked,
+  isEffectivelyLocked,
+  matchesTransactionQuery,
+} from '../utils/uiHelpers';
 import { CategoryIcon } from './CategoryIcon';
 
 type AccountFilter = 'all' | 'mbank' | 'wallet';
@@ -44,6 +49,8 @@ interface WeekGroup {
 interface ArchiveFeedViewProps {
   selectedMonth: string;
   ledger: MonthlyLedgerSummary;
+  searchQuery: string;
+  manualUnlockedDates: Record<string, boolean>;
   onEditTransaction: (tx: Transaction) => void;
   onToggleTxLock: (id: string) => void;
   onToggleDateLock: (date: string, locked: boolean) => void;
@@ -187,6 +194,8 @@ function getWeekRangeLabel(weekNum: number, monthKey: string): string {
 export function ArchiveFeedView({
   selectedMonth,
   ledger,
+  searchQuery,
+  manualUnlockedDates,
   onEditTransaction,
   onToggleTxLock,
   onToggleDateLock,
@@ -201,7 +210,7 @@ export function ArchiveFeedView({
 
   const allMonthLocked =
     ledger.monthTransactions.length > 0 &&
-    ledger.monthTransactions.every((t) => t.isLocked);
+    ledger.monthTransactions.every((t) => isEffectivelyLocked(t, manualUnlockedDates));
   const hasAnyCheckpoint = ledger.hasCheckpoint.mbank || ledger.hasCheckpoint.wallet;
   const netFlow = ledger.totalIncome - ledger.totalExpense + ledger.totalAdjustment;
 
@@ -270,9 +279,12 @@ export function ArchiveFeedView({
       if (selectedCategory) {
         if (tx.type !== 'expense' || (tx.category ?? 'Kns') !== selectedCategory) return false;
       }
+      if (searchQuery.trim() && !matchesTransactionQuery(tx, searchQuery)) {
+        return false;
+      }
       return true;
     });
-  }, [ledger.monthTransactions, accountFilter, selectedCategory]);
+  }, [ledger.monthTransactions, accountFilter, selectedCategory, searchQuery]);
 
   const filteredTotals = useMemo(() => {
     let expense = 0;
@@ -313,7 +325,7 @@ export function ArchiveFeedView({
         return {
           date,
           items,
-          allLocked: items.every((t) => t.isLocked),
+          allLocked: isDateEffectivelyLocked(date, items, manualUnlockedDates),
           totalExpense,
         };
       });
@@ -330,7 +342,7 @@ export function ArchiveFeedView({
         totalExpense,
       };
     });
-  }, [filteredTransactions, selectedMonth]);
+  }, [filteredTransactions, selectedMonth, manualUnlockedDates]);
 
   const handleToggleCategory = (code: ExpenseCategoryCode) => {
     setSelectedCategory((prev) => (prev === code ? null : code));
@@ -736,6 +748,7 @@ export function ArchiveFeedView({
                                 const amt = getTxAmountDisplay(tx);
                                 const isCorrection =
                                   tx.type === 'adjustment' || tx.category === 'Slh';
+                                const effectiveLocked = isEffectivelyLocked(tx, manualUnlockedDates);
                                 const catColor =
                                   tx.type === 'expense' || tx.type === 'adjustment'
                                     ? getCategoryColor(tx.category)
@@ -798,13 +811,17 @@ export function ArchiveFeedView({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => onToggleTxLock(tx.id)}
+                                      onClick={() =>
+                                        tx.isLocked
+                                          ? onToggleTxLock(tx.id)
+                                          : onToggleDateLock(tx.date, !effectiveLocked)
+                                      }
                                       className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-card)]"
                                       aria-label={
-                                        tx.isLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'
+                                        effectiveLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'
                                       }
                                     >
-                                      {tx.isLocked ? (
+                                      {effectiveLocked ? (
                                         <Lock
                                           className="w-3.5 h-3.5 text-[var(--accent)]"
                                           aria-hidden="true"

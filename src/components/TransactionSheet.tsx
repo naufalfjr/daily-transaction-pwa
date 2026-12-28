@@ -18,7 +18,9 @@ import { CompactDatePicker } from './CompactDatePicker';
 
 interface TransactionSheetProps {
   editingTx: Transaction | null;
+  isAutoLocked?: boolean;
   defaultDate?: string;
+  onUnlockAutoDay?: (date: string) => void;
   onClose: () => void;
   onSave: (tx: Omit<Transaction, 'id' | 'createdAt'>, existingId?: string) => void;
   onSaveBulk?: (items: Omit<Transaction, 'id' | 'createdAt'>[]) => void;
@@ -320,7 +322,9 @@ function parseBulkLines(
 
 export function TransactionSheet({
   editingTx,
+  isAutoLocked = false,
   defaultDate,
+  onUnlockAutoDay,
   onClose,
   onSave,
   onSaveBulk,
@@ -340,6 +344,8 @@ export function TransactionSheet({
   const [category, setCategory] = useState<ExpenseCategoryCode>(() => editingTx?.category ?? 'Kns');
   const [incomeTag, setIncomeTag] = useState<IncomeTag>(() => editingTx?.incomeTag ?? 'Lainnya');
   const [isLocked, setIsLocked] = useState<boolean>(() => editingTx?.isLocked ?? false);
+  const [autoLockDismissed, setAutoLockDismissed] = useState<boolean>(false);
+  const effectivelyLocked = isLocked || (isAutoLocked && !autoLockDismissed);
   const [adjustmentSign] = useState<1 | -1>(() => (editingTx && editingTx.amount < 0 ? -1 : 1));
   const [errorMsg, setErrorMsg] = useState<string>('');
 
@@ -517,15 +523,22 @@ export function TransactionSheet({
             {editingTx && (
               <button
                 type="button"
-                onClick={() => setIsLocked((prev) => !prev)}
+                onClick={() => {
+                  if (effectivelyLocked && isAutoLocked && !autoLockDismissed) {
+                    setAutoLockDismissed(true);
+                    onUnlockAutoDay?.(editingTx.date);
+                  } else {
+                    setIsLocked((prev) => !prev);
+                  }
+                }}
                 className={`inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-xl text-[11px] font-semibold ${
-                  isLocked
+                  effectivelyLocked
                     ? 'bg-[#DDF1EB] text-[#005C47]'
                     : 'bg-[#F1F6F5] text-[#4B5D5C]'
                 }`}
-                aria-label={isLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'}
+                aria-label={effectivelyLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'}
               >
-                {isLocked ? (
+                {effectivelyLocked ? (
                   <>
                     <Lock className="w-3 h-3" aria-hidden="true" />
                     <span>Terkunci</span>
@@ -775,9 +788,11 @@ export function TransactionSheet({
           ) : (
             /* Mode Satuan */
             <>
-              {isLocked && (
+              {effectivelyLocked && (
                 <div className="rounded-xl bg-[#FCEFEB] px-3 py-2 text-[11px] font-medium text-[#A63B30]">
-                  Transaksi ini terkunci. Buka kunci di kanan atas untuk mengubah atau menghapus.
+                  {isAutoLocked && !autoLockDismissed && !isLocked
+                    ? 'Hari lewat terkunci otomatis. Tekan Terkunci di kanan atas jika perlu membuka sementara.'
+                    : 'Transaksi ini terkunci. Buka kunci di kanan atas untuk mengubah atau menghapus.'}
                 </div>
               )}
 
@@ -788,7 +803,7 @@ export function TransactionSheet({
                     <button
                       key={opt.value}
                       type="button"
-                      disabled={isLocked}
+                      disabled={effectivelyLocked}
                       onClick={() => setType(opt.value)}
                       className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
                         type === opt.value
@@ -815,7 +830,7 @@ export function TransactionSheet({
                   <input
                     id="tx-title"
                     type="text"
-                    disabled={isLocked}
+                    disabled={effectivelyLocked}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder={
@@ -842,7 +857,7 @@ export function TransactionSheet({
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      disabled={isLocked}
+                      disabled={effectivelyLocked}
                       value={amountDraft}
                       onChange={(e) => handleAmountChange(e.target.value)}
                       placeholder="0"
@@ -862,7 +877,7 @@ export function TransactionSheet({
                   <CompactDatePicker
                     id="tx-date-btn"
                     value={date}
-                    disabled={isLocked}
+                    disabled={effectivelyLocked}
                     onChange={setDate}
                   />
                 </div>
@@ -873,7 +888,7 @@ export function TransactionSheet({
                     <div className="grid grid-cols-2 gap-1 bg-[#F1F6F5] p-0.5 rounded-xl min-h-[40px]">
                       <button
                         type="button"
-                        disabled={isLocked}
+                        disabled={effectivelyLocked}
                         onClick={() => setAccount('wallet')}
                         className={`rounded-lg text-[11px] font-bold transition-colors ${
                           account === 'wallet'
@@ -885,7 +900,7 @@ export function TransactionSheet({
                       </button>
                       <button
                         type="button"
-                        disabled={isLocked}
+                        disabled={effectivelyLocked}
                         onClick={() => setAccount('mbank')}
                         className={`rounded-lg text-[11px] font-bold transition-colors ${
                           account === 'mbank'
@@ -918,7 +933,7 @@ export function TransactionSheet({
                         <button
                           key={cat.code}
                           type="button"
-                          disabled={isLocked}
+                          disabled={effectivelyLocked}
                           aria-pressed={active}
                           onClick={() => setCategory(cat.code)}
                           style={
@@ -946,7 +961,7 @@ export function TransactionSheet({
                       <button
                         key={tag}
                         type="button"
-                        disabled={isLocked}
+                        disabled={effectivelyLocked}
                         onClick={() => setIncomeTag(tag)}
                         className={`min-h-[38px] rounded-xl text-xs font-semibold transition-colors ${
                           incomeTag === tag
@@ -966,7 +981,7 @@ export function TransactionSheet({
                 {editingTx && (
                   <button
                     type="button"
-                    disabled={isLocked}
+                    disabled={effectivelyLocked}
                     onClick={() => {
                       onDelete(editingTx.id);
                       onClose();
@@ -980,7 +995,7 @@ export function TransactionSheet({
                 )}
                 <button
                   type="submit"
-                  disabled={isLocked}
+                  disabled={effectivelyLocked}
                   className="flex-1 min-h-[44px] rounded-2xl text-sm font-semibold btn-matcha-tactile disabled:opacity-50"
                 >
                   Simpan Transaksi

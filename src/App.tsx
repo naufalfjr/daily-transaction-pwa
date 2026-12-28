@@ -6,6 +6,7 @@ import { TransactionSheet } from './components/TransactionSheet';
 import { useLedgerStore } from './hooks/useLedgerStore';
 import type { Transaction } from './types/finance';
 import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
+import { isEffectivelyLocked, isPastDate } from './utils/uiHelpers';
 
 const RecapTab = lazy(() => import('./components/RecapTab'));
 
@@ -27,6 +28,32 @@ export function App() {
   const [sheetOpen, setSheetOpen] = useState<boolean>(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [cekActOpen, setCekActOpen] = useState<boolean>(false);
+  // Override buka-kunci sementara untuk hari lewat (tidak merusak flag isLocked di localStorage)
+  const [manualUnlockedDates, setManualUnlockedDates] = useState<Record<string, boolean>>({});
+
+  const handleToggleDateLock = (date: string, shouldLock: boolean) => {
+    if (isPastDate(date)) {
+      if (shouldLock) {
+        setManualUnlockedDates((prev) => {
+          const next = { ...prev };
+          delete next[date];
+          return next;
+        });
+        toggleDateLock(date, true);
+      } else {
+        setManualUnlockedDates((prev) => ({ ...prev, [date]: true }));
+        if (state.transactions.some((t) => t.date === date && t.isLocked)) {
+          toggleDateLock(date, false);
+        }
+      }
+      return;
+    }
+    toggleDateLock(date, shouldLock);
+  };
+
+  const handleUnlockAutoDay = (date: string) => {
+    setManualUnlockedDates((prev) => ({ ...prev, [date]: true }));
+  };
 
   const currentLedger = useMemo(
     () => computeMonthlyLedger(state, selectedMonth),
@@ -97,10 +124,11 @@ export function App() {
           <DailyTab
             state={state}
             selectedMonth={selectedMonth}
+            manualUnlockedDates={manualUnlockedDates}
             onChangeMonth={setSelectedMonth}
             onEditTransaction={handleEditTransaction}
             onToggleTxLock={toggleTransactionLock}
-            onToggleDateLock={toggleDateLock}
+            onToggleDateLock={handleToggleDateLock}
             onOpenAdd={handleOpenAdd}
             onOpenCekAct={() => setCekActOpen(true)}
             onOpenCheckpoint={() => setActiveTab('recap')}
@@ -135,6 +163,12 @@ export function App() {
         <TransactionSheet
           key={editingTx?.id ?? 'new'}
           editingTx={editingTx}
+          isAutoLocked={
+            editingTx
+              ? !editingTx.isLocked && isEffectivelyLocked(editingTx, manualUnlockedDates)
+              : false
+          }
+          onUnlockAutoDay={handleUnlockAutoDay}
           onClose={() => setSheetOpen(false)}
           onSave={handleSaveTransaction}
           onSaveBulk={handleSaveBulk}
