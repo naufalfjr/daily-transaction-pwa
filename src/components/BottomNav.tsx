@@ -1,4 +1,4 @@
-import { CalendarDays, LineChart, PieChart, Plus, Sparkles } from 'lucide-react';
+import { CalendarDays, LineChart, Plus, Settings2, Sparkles } from 'lucide-react';
 
 export type ActiveTab = 'daily' | 'insight' | 'recap';
 
@@ -63,8 +63,8 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
             : 'text-[#4B5D5C] hover:text-[#142323]'
         }`}
       >
-        <PieChart className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>Rekap</span>
+        <Settings2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Sistem</span>
       </button>
 
       {/* Item placeholder sementara untuk uji visual simetri (preview / disabled) */}
