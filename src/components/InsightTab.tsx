@@ -1,10 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Database,
   ShieldAlert,
@@ -16,7 +12,7 @@ import {
   buildRealInsightData,
   getDefaultInsightFocusMonth,
 } from '../utils/insightAnalytics';
-import { getCurrentMonthKey, shiftMonthKey } from '../utils/ledger';
+import { getCurrentMonthKey } from '../utils/ledger';
 import { CategoryIcon } from './CategoryIcon';
 
 const BUDGET_STORAGE_KEY = 'kas_harian_insight_budgets_v1';
@@ -158,6 +154,51 @@ export default function InsightTab({ state }: InsightTabProps) {
   });
   const [budgetSavedNotice, setBudgetSavedNotice] = useState<string>('');
 
+  const barRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+
+  const handleCarouselMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.pageX - el.offsetLeft,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleCarouselMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = carouselRef.current;
+    if (!el || !dragStateRef.current.active) return;
+    const x = e.pageX - el.offsetLeft;
+    const walk = x - dragStateRef.current.startX;
+    if (Math.abs(walk) > 5) {
+      dragStateRef.current.moved = true;
+    }
+    if (dragStateRef.current.moved) {
+      e.preventDefault();
+      el.scrollLeft = dragStateRef.current.startScrollLeft - walk;
+    }
+  };
+
+  const handleCarouselMouseEnd = () => {
+    dragStateRef.current.active = false;
+  };
+
+  useEffect(() => {
+    const activeEl = barRefs.current[focusMonth];
+    if (activeEl) {
+      activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [focusMonth]);
+
   const data = useMemo(
     () => buildRealInsightData(state, focusMonth),
     [state, focusMonth]
@@ -170,7 +211,9 @@ export default function InsightTab({ state }: InsightTabProps) {
     1,
     ...data.monthlyFlows.flatMap((m) => [m.income, m.expense, Math.abs(m.net)])
   );
-  const latestFlow = data.monthlyFlows[data.monthlyFlows.length - 1];
+  const latestFlow =
+    data.monthlyFlows.find((m) => m.monthKey === focusMonth) ??
+    data.monthlyFlows[data.monthlyFlows.length - 1];
   const patternTotal = data.dayPattern.weekdayTotal + data.dayPattern.weekendTotal;
   const weekdayPct =
     patternTotal > 0 ? Math.round((data.dayPattern.weekdayTotal / patternTotal) * 100) : 0;
@@ -248,12 +291,11 @@ export default function InsightTab({ state }: InsightTabProps) {
     );
   };
 
-  const handleShiftFocus = (delta: number) => {
-    setFocusMonth((prev) => shiftMonthKey(prev, delta));
-    setShowAllMerchants(false);
-  };
-
   const handleSelectBar = (monthKey?: string) => {
+    if (dragStateRef.current.moved) {
+      dragStateRef.current.moved = false;
+      return;
+    }
     if (monthKey) {
       setFocusMonth(monthKey);
       setShowAllMerchants(false);
@@ -345,49 +387,49 @@ export default function InsightTab({ state }: InsightTabProps) {
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-0.5 bg-white/15 rounded-xl p-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleShiftFocus(-1)}
-              aria-label="Geser ke bulan sebelumnya"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-white hover:bg-white/15 active:scale-95 transition-transform"
-            >
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleShiftFocus(1)}
-              aria-label="Geser ke bulan berikutnya"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-white hover:bg-white/15 active:scale-95 transition-transform"
-            >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <span className="px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-semibold text-white whitespace-nowrap shrink-0 tabular-nums">
+            {data.monthlyFlows.length} Bln · Geser
+          </span>
         </div>
 
-        {/* Bar Chart Multi-Bulan (klik bar untuk memilih bulan fokus) */}
-        <div className="grid grid-cols-4 gap-2 pt-1">
+        {/* Carousel Horizontal Bar Chart Multi-Bulan (CSS scroll-snap + touch-pan-x + hidden scrollbar + drag desktop) */}
+        <div
+          ref={carouselRef}
+          onMouseDown={handleCarouselMouseDown}
+          onMouseMove={handleCarouselMouseMove}
+          onMouseUp={handleCarouselMouseEnd}
+          onMouseLeave={handleCarouselMouseEnd}
+          className="no-scrollbar flex items-end gap-2 pt-1 pb-1.5 overflow-x-auto snap-x snap-mandatory touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
+          role="listbox"
+          aria-label="Pilih bulan fokus pada grafik arus kas"
+        >
           {data.monthlyFlows.map((item) => {
             const incH =
               item.income > 0 ? Math.max(10, Math.round((item.income / maxBarValue) * 100)) : 4;
             const expH =
               item.expense > 0 ? Math.max(10, Math.round((item.expense / maxBarValue) * 100)) : 4;
             const isActive = item.monthKey === focusMonth;
+            const key = item.monthKey ?? item.month;
+            const shortYear = item.monthKey ? `'${item.monthKey.slice(2, 4)}` : '';
 
             return (
               <button
-                key={item.monthKey ?? item.month}
+                key={key}
+                ref={(el) => {
+                  if (item.monthKey) barRefs.current[item.monthKey] = el;
+                }}
                 type="button"
+                role="option"
+                aria-selected={isActive}
                 onClick={() => handleSelectBar(item.monthKey)}
-                aria-pressed={isActive}
-                aria-label={`Pilih bulan fokus ${item.month}`}
-                className={`flex flex-col items-center gap-1 min-w-0 rounded-xl py-1 px-1 transition-colors ${
+                aria-label={`Pilih bulan fokus ${item.month} ${shortYear}`}
+                className={`snap-center shrink-0 w-[23%] min-w-[68px] flex flex-col items-center gap-1 rounded-xl py-1.5 px-1 transition-colors ${
                   isActive ? 'bg-white/15' : 'hover:bg-white/10'
                 }`}
               >
                 <div className="w-full h-16 flex items-end justify-center gap-1 px-0.5">
                   <div
-                    className={`flex-1 rounded-t ${isActive ? 'bg-[#E0F354]' : 'bg-[#E0F354]/55'}`}
+                    className={`flex-1 rounded-t ${isActive ? 'bg-[#E0F354]' : 'bg-[#E0F354]/50'}`}
                     style={{ height: `${incH}%` }}
                   />
                   <div
@@ -396,7 +438,7 @@ export default function InsightTab({ state }: InsightTabProps) {
                   />
                 </div>
                 <span
-                  className={`text-[10px] font-semibold ${
+                  className={`text-[10px] font-semibold whitespace-nowrap ${
                     isActive ? 'text-[#E0F354]' : 'text-white/80'
                   }`}
                 >
@@ -406,45 +448,6 @@ export default function InsightTab({ state }: InsightTabProps) {
             );
           })}
         </div>
-
-        {!isEmptyFocusMonth && data.risingCategories.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/15">
-            {data.risingCategories.map((trend) => {
-              const meta = getCategoryMeta(trend.code);
-              const isNew = Boolean(trend.isNew);
-              const isUp = trend.deltaPct > 0;
-              return (
-                <span
-                  key={trend.code}
-                  className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
-                    isNew
-                      ? 'bg-white/15 text-white'
-                      : isUp
-                        ? 'bg-[#C45246] text-white'
-                        : 'bg-white/15 text-white'
-                  }`}
-                >
-                  {!isNew &&
-                    (isUp ? (
-                      <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ArrowDownRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    ))}
-                  <span>{meta.shortLabel}</span>
-                  <span>
-                    {isNew ? 'Baru' : isUp ? `+${trend.deltaPct}%` : `${trend.deltaPct}%`}
-                  </span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-
-        {!isEmptyFocusMonth && !data.prevMonthHasExpense && (
-          <p className="text-[10px] text-white/75 pt-1 border-t border-white/15">
-            Bulan sebelumnya belum memiliki catatan pengeluaran untuk pembanding %.
-          </p>
-        )}
       </section>
 
       {isEmptyFocusMonth ? (
@@ -468,7 +471,160 @@ export default function InsightTab({ state }: InsightTabProps) {
         </section>
       ) : (
         <>
-          {/* 2. Pola Hari: Weekday vs Weekend */}
+          {/* 2. Ringkasan Pemasukan & Pengeluaran (terikat focusMonth) */}
+          <section
+            aria-label={`Ringkasan arus kas ${focusLabel}`}
+            className="grid grid-cols-2 gap-2.5"
+          >
+            <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                Pemasukan · {focusLabel}
+              </p>
+              <p className="mt-1 text-base font-bold text-[#005C47] tabular-nums break-words">
+                {idr.format(latestFlow.income)}
+              </p>
+            </div>
+            <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                Pengeluaran · {focusLabel}
+              </p>
+              <p className="mt-1 text-base font-bold text-[#C45246] tabular-nums break-words">
+                {idr.format(latestFlow.expense)}
+              </p>
+            </div>
+          </section>
+
+          {/* Koreksi Saldo (Slh) terpisah di luar Total keluar */}
+          {data.advanced.slhCount > 0 && (
+            <section
+              aria-label={`Ringkasan koreksi saldo ${focusLabel}`}
+              className="bg-[#E6ECEA] rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#1F3330]"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-1.5 py-0.5 rounded bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
+                  Koreksi
+                </span>
+                <span className="font-medium truncate">
+                  Koreksi saldo ({data.advanced.slhCount} item, di luar Total keluar)
+                </span>
+              </div>
+              <span className="font-semibold text-[#495D5A] tabular-nums shrink-0">
+                {data.advanced.slhNet > 0
+                  ? `+${idr.format(data.advanced.slhNet)}`
+                  : idr.format(data.advanced.slhNet)}
+              </span>
+            </section>
+          )}
+
+          {/* 3. Pengeluaran per Kategori (Donut / Ring Chart SVG ringan + legenda) */}
+          <section
+            aria-label={`Pengeluaran per kategori ${focusLabel}`}
+            className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+                Pengeluaran per Kategori
+              </h2>
+              <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                {focusLabel}
+              </span>
+            </div>
+
+            {(() => {
+              const totalSpend = data.softBudgets.reduce((sum, item) => sum + item.spent, 0);
+              const radius = 44;
+              const circumference = 2 * Math.PI * radius;
+              const sorted = [...data.softBudgets].sort((a, b) => b.spent - a.spent);
+              let cumulativeOffset = 0;
+
+              return (
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="relative w-28 h-28 shrink-0">
+                    <svg
+                      viewBox="0 0 120 120"
+                      className="w-full h-full -rotate-90"
+                      role="img"
+                      aria-label={`Donut pengeluaran per kategori total ${idr.format(totalSpend)}`}
+                    >
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r={radius}
+                        fill="none"
+                        stroke="#ECE6D6"
+                        strokeWidth="16"
+                      />
+                      {totalSpend > 0 &&
+                        sorted
+                          .filter((item) => item.spent > 0)
+                          .map((item) => {
+                            const token = getCategoryColor(item.code);
+                            const fraction = item.spent / totalSpend;
+                            const dashLength = fraction * circumference;
+                            const dashOffset = -cumulativeOffset;
+                            cumulativeOffset += dashLength;
+                            return (
+                              <circle
+                                key={item.code}
+                                cx="60"
+                                cy="60"
+                                r={radius}
+                                fill="none"
+                                stroke={token.barColor}
+                                strokeWidth="16"
+                                strokeDasharray={`${dashLength} ${circumference}`}
+                                strokeDashoffset={dashOffset}
+                              />
+                            );
+                          })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                      <span className="text-[9px] font-semibold text-[var(--ink-muted)] uppercase">
+                        Total
+                      </span>
+                      <span className="text-xs font-bold text-[var(--ink-primary)] tabular-nums">
+                        {formatCompact(totalSpend)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    {sorted.map((item) => {
+                      const meta = getCategoryMeta(item.code);
+                      const token = getCategoryColor(item.code);
+                      const pct =
+                        totalSpend > 0 ? Math.round((item.spent / totalSpend) * 100) : 0;
+                      return (
+                        <div
+                          key={item.code}
+                          className="flex items-center justify-between gap-2 text-[11px] min-w-0"
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: token.barColor }}
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium text-[var(--ink-primary)] truncate">
+                              {meta.shortLabel}
+                            </span>
+                            <span className="text-[10px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                              {pct}%
+                            </span>
+                          </span>
+                          <span className="font-semibold text-[var(--ink-primary)] tabular-nums shrink-0">
+                            {formatCompact(item.spent)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+          </section>
+
+          {/* 4. Pola Hari: Weekday vs Weekend (tanpa bar panjang di bawah) */}
           <section
             aria-label="Pola hari weekday vs weekend"
             className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-2.5"
@@ -497,19 +653,6 @@ export default function InsightTab({ state }: InsightTabProps) {
                   {idr.format(data.dayPattern.weekendAvg)}/hr
                 </p>
               </div>
-            </div>
-
-            <div
-              className="h-2.5 w-full rounded-full bg-[#ECE6D6] overflow-hidden flex gap-0.5"
-              role="img"
-              aria-label={`Porsi weekday ${weekdayPct}% dan weekend ${weekendPct}%`}
-            >
-              {patternTotal > 0 && (
-                <>
-                  <div className="h-full bg-[#008C8D]" style={{ width: `${weekdayPct}%` }} />
-                  <div className="h-full bg-[#D97400]" style={{ width: `${weekendPct}%` }} />
-                </>
-              )}
             </div>
           </section>
 

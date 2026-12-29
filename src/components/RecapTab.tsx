@@ -1,14 +1,19 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
+  HardDrive,
+  RefreshCw,
   RotateCcw,
   Save,
   Upload,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
-import { EXPENSE_CATEGORIES, getCategoryColor } from '../constants/categories';
 import type { AccountBalance, AccountType, InitialBalance, LedgerState } from '../types/finance';
 import {
   buildBackupJSONFilename,
@@ -23,7 +28,8 @@ import {
   formatMonthLabel,
   shiftMonthKey,
 } from '../utils/ledger';
-import { CategoryIcon } from './CategoryIcon';
+
+const HIDE_MBANK_KEY = 'kas_harian_hide_mbank_v1';
 
 interface RecapTabProps {
   state: LedgerState;
@@ -79,10 +85,10 @@ function MonthlyCheckpointCard({
     <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3">
       <div>
         <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-          Sesuaikan / Checkpoint Saldo Bulan Ini
+          Checkpoint Saldo Awal · {formatMonthLabel(monthKey)}
         </h2>
         <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-          Opsional untuk menyamakan saldo awal {formatMonthLabel(monthKey)} dengan rekening atau dompet aktual tanpa menghapus riwayat bulan sebelumnya. Bulan berikutnya otomatis lanjut dari saldo akhir hasil checkpoint.
+          Opsional untuk menyamakan saldo awal bulan ini dengan saldo aktual tanpa menghapus riwayat bulan sebelumnya.
         </p>
       </div>
 
@@ -190,53 +196,78 @@ export default function RecapTab({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [walletDraft, setWalletDraft] = useState<string>(String(state.initialBalance.wallet));
   const [mbankDraft, setMbankDraft] = useState<string>(String(state.initialBalance.mbank));
+  const [hideMbank, setHideMbank] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(HIDE_MBANK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [cacheCount, setCacheCount] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof caches !== 'undefined') {
+      caches
+        .keys()
+        .then((keys) => setCacheCount(keys.length))
+        .catch(() => setCacheCount(null));
+    }
+  }, []);
 
   const ledger = useMemo(
     () => computeMonthlyLedger(state, selectedMonth),
     [state, selectedMonth]
   );
 
-  const { categoryBreakdown, adjustmentItems, adjustmentNet } = useMemo(() => {
-    const totals = new Map<string, number>();
-    const adjustments = ledger.monthTransactions.filter(
-      (tx) => tx.type === 'adjustment' || tx.category === 'Slh'
-    );
-    let maxVal = 0;
-
-    for (const tx of ledger.monthTransactions) {
-      if (tx.type === 'expense' && tx.category !== 'Slh') {
-        const code = tx.category ?? 'Kns';
-        const next = (totals.get(code) ?? 0) + Math.abs(tx.amount);
-        totals.set(code, next);
-        if (next > maxVal) maxVal = next;
-      }
+  const storageSizeKB = useMemo(() => {
+    try {
+      const bytes = new Blob([JSON.stringify(state)]).size;
+      return (bytes / 1024).toFixed(1);
+    } catch {
+      return '0.0';
     }
+  }, [state]);
 
-    const breakdown = EXPENSE_CATEGORIES.filter((cat) => !cat.isSystem).map((cat) => {
-      const amount = totals.get(cat.code) ?? 0;
-      const ratio = maxVal > 0 && amount > 0 ? Math.min(100, Math.round((amount / maxVal) * 100)) : 0;
-      return { ...cat, amount, ratio };
+  const handleToggleHideMbank = () => {
+    setHideMbank((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HIDE_MBANK_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
     });
-
-    const netAdj = adjustments.reduce((sum, tx) => sum + tx.amount, 0);
-
-    return {
-      categoryBreakdown: breakdown,
-      adjustmentItems: adjustments,
-      adjustmentNet: netAdj,
-    };
-  }, [ledger.monthTransactions]);
+    setStatusMessage({
+      type: 'success',
+      text: 'Preferensi privasi saldo MBank diperbarui.',
+    });
+  };
 
   const handleSaveInitial = (e: React.FormEvent) => {
     e.preventDefault();
     const wallet = Number(walletDraft.replace(/\D/g, '')) || 0;
     const mbank = Number(mbankDraft.replace(/\D/g, '')) || 0;
     onUpdateInitialBalance({ wallet, mbank });
-    setStatusMessage({ type: 'success', text: 'Saldo awal ledger berhasil diperbarui.' });
+    setStatusMessage({ type: 'success', text: 'Saldo awal basis ledger berhasil diperbarui.' });
   };
 
   const handleExportCSV = async () => {
@@ -296,14 +327,38 @@ export default function RecapTab({
     }
   };
 
-  const netFlow = ledger.totalIncome - ledger.totalExpense + ledger.totalAdjustment;
+  const handleCheckUpdate = async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      }
+      setStatusMessage({
+        type: 'success',
+        text: 'Pemeriksaan pembaruan PWA selesai. Muat ulang bila tersedia versi baru.',
+      });
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        text: 'Gagal memeriksa pembaruan PWA.',
+      });
+    }
+  };
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Header Bulan */}
-      <header className="flex items-center justify-between pt-1">
-        <h1 className="text-lg font-bold text-[var(--ink-primary)]">Rekap & Cadangan</h1>
-        <div className="flex items-center gap-0.5 bg-[var(--surface-card)] rounded-2xl p-1">
+      {/* Header Sistem */}
+      <header className="flex items-center justify-between gap-2 pt-1">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold text-[var(--ink-primary)] truncate">
+            Sistem & Utilitas
+          </h1>
+          <p className="text-[11px] text-[var(--ink-muted)] truncate">
+            Backup, restore, checkpoint & info PWA
+          </p>
+        </div>
+
+        <div className="flex items-center gap-0.5 bg-[var(--surface-card)] rounded-2xl p-1 shrink-0">
           <button
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
@@ -312,7 +367,7 @@ export default function RecapTab({
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
-          <span className="px-2 text-xs font-semibold text-[var(--ink-primary)] min-w-[100px] text-center whitespace-nowrap">
+          <span className="px-2 text-xs font-semibold text-[var(--ink-primary)] min-w-[92px] text-center whitespace-nowrap">
             {formatMonthLabel(selectedMonth)}
           </span>
           <button
@@ -339,191 +394,7 @@ export default function RecapTab({
         </div>
       )}
 
-      {/* Ringkasan Arus Kas Bulan Ini (2 kolom + 1 baris penuh + bar perbandingan horizontal) */}
-      <section aria-label="Ringkasan arus kas" className="space-y-2.5">
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
-            <p className="text-[11px] font-medium text-[var(--ink-muted)]">Pemasukan</p>
-            <p className="mt-1 text-base font-bold text-[#005C47] tabular-nums break-words">
-              {formatIDR(ledger.totalIncome)}
-            </p>
-          </div>
-          <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
-            <p className="text-[11px] font-medium text-[var(--ink-muted)]">Pengeluaran</p>
-            <p className="mt-1 text-base font-bold text-[#C45246] tabular-nums break-words">
-              {formatIDR(ledger.totalExpense)}
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--ink-muted)]">Arus Bersih</p>
-            <p
-              className={`text-base font-bold tabular-nums ${
-                netFlow >= 0 ? 'text-[#005C47]' : 'text-[#C45246]'
-              }`}
-            >
-              {netFlow > 0 ? `+${formatIDR(netFlow)}` : formatIDR(netFlow)}
-            </p>
-          </div>
-
-          {/* Bar Perbandingan Horizontal Pemasukan vs Pengeluaran */}
-          {(() => {
-            const totalFlow = ledger.totalIncome + ledger.totalExpense;
-            const incomePct = totalFlow > 0 ? Math.round((ledger.totalIncome / totalFlow) * 100) : 0;
-            const expensePct = totalFlow > 0 ? 100 - incomePct : 0;
-            return (
-              <div className="space-y-1">
-                <div
-                  className="h-2.5 w-full rounded-full bg-[#ECE6D6] overflow-hidden flex gap-0.5"
-                  role="img"
-                  aria-label={`Perbandingan Pemasukan ${incomePct}% dan Pengeluaran ${expensePct}%`}
-                >
-                  {totalFlow > 0 && (
-                    <>
-                      {ledger.totalIncome > 0 && (
-                        <div
-                          className="h-full bg-[#005C47]"
-                          style={{ width: `${Math.max(incomePct, 2)}%` }}
-                        />
-                      )}
-                      {ledger.totalExpense > 0 && (
-                        <div
-                          className="h-full bg-[#C45246]"
-                          style={{ width: `${Math.max(expensePct, 2)}%` }}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-[10px] font-semibold tabular-nums text-[var(--ink-muted)]">
-                  <span>Masuk {incomePct}%</span>
-                  <span>Keluar {expensePct}%</span>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      </section>
-
-      {/* Baris Ringkas Koreksi Saldo (Slh) - di luar Total keluar */}
-      {adjustmentItems.length > 0 && (
-        <section
-          aria-label="Ringkasan koreksi saldo"
-          className="bg-[#EAE7DF] rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#2E2D2A]"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="px-1.5 py-0.5 rounded bg-[#5A5852] text-[10px] font-semibold text-white shrink-0">
-              Koreksi
-            </span>
-            <span className="font-medium truncate">
-              Koreksi saldo ({adjustmentItems.length} item, di luar Total keluar)
-            </span>
-          </div>
-          <span className="font-semibold tabular-nums shrink-0">
-            {adjustmentNet > 0 ? `+${formatIDR(adjustmentNet)}` : formatIDR(adjustmentNet)}
-          </span>
-        </section>
-      )}
-
-      {/* Rincian Kategori */}
-      <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3">
-        <h2 className="text-sm font-bold text-[var(--ink-primary)]">Pengeluaran per Kategori</h2>
-        <div className="space-y-2.5">
-          {categoryBreakdown.map((item) => {
-            const token = getCategoryColor(item.code);
-            return (
-              <div key={item.code} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="inline-flex items-center gap-2 font-medium text-[var(--ink-primary)] min-w-0">
-                    <span
-                      style={{ backgroundColor: token.softBg, color: token.softText }}
-                      className="w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0"
-                    >
-                      <CategoryIcon type="expense" category={item.code} className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="truncate">{item.shortLabel}</span>
-                  </span>
-                  <span className="font-semibold text-[var(--ink-primary)] tabular-nums shrink-0">
-                    {formatIDR(item.amount)}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-[#ECE6D6] overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${item.ratio}%`, backgroundColor: token.barColor }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Checkpoint Saldo Awal Bulan Ini (Opsional) */}
-      <MonthlyCheckpointCard
-        key={selectedMonth}
-        monthKey={selectedMonth}
-        autoOpening={ledger.autoOpeningBalance}
-        currentOpening={ledger.openingBalance}
-        hasCheckpoint={ledger.hasCheckpoint}
-        onSaveCheckpoint={onSetMonthlyCheckpoint}
-        onNotify={setStatusMessage}
-      />
-
-      {/* Saldo Awal Basis (Continuous Ledger) */}
-      <section className="bg-[var(--surface-card)] rounded-3xl p-4">
-        <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-          Saldo Awal Basis (Continuous Ledger)
-        </h2>
-        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-          Angka ini adalah titik awal perhitungan otomatis bulan ke bulan (bukan saldo bulan yang sedang dibuka).
-        </p>
-
-        <form onSubmit={handleSaveInitial} className="mt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label htmlFor="init-wallet" className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
-                Wallet Awal (Rp)
-              </label>
-              <input
-                id="init-wallet"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={walletDraft}
-                onChange={(e) => setWalletDraft(e.target.value.replace(/\D/g, ''))}
-                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="init-mbank" className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
-                MBank Awal (Rp)
-              </label>
-              <input
-                id="init-mbank"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={mbankDraft}
-                onChange={(e) => setMbankDraft(e.target.value.replace(/\D/g, ''))}
-                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full min-h-[44px] rounded-2xl bg-[var(--bg-app)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
-          >
-            <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Simpan Saldo Awal</span>
-          </button>
-        </form>
-      </section>
-
-      {/* Export & Backup (iOS Friendly) */}
+      {/* 1. Export & Backup (iOS Friendly) */}
       <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-2.5">
         <h2 className="text-sm font-bold text-[var(--ink-primary)]">Ekspor & Cadangan Data</h2>
         <p className="text-xs text-[var(--ink-muted)]">
@@ -565,6 +436,165 @@ export default function RecapTab({
         >
           <Upload className="w-4 h-4" aria-hidden="true" />
           <span>Pulihkan dari Backup JSON</span>
+        </button>
+      </section>
+
+      {/* 2. Checkpoint Saldo Awal Bulan Ini */}
+      <MonthlyCheckpointCard
+        key={selectedMonth}
+        monthKey={selectedMonth}
+        autoOpening={ledger.autoOpeningBalance}
+        currentOpening={ledger.openingBalance}
+        hasCheckpoint={ledger.hasCheckpoint}
+        onSaveCheckpoint={onSetMonthlyCheckpoint}
+        onNotify={setStatusMessage}
+      />
+
+      {/* 3. Saldo Awal Basis (Continuous Ledger) */}
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+          Saldo Awal Basis (Continuous Ledger)
+        </h2>
+        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          Titik awal perhitungan otomatis bulan ke bulan (bukan saldo bulan yang sedang dibuka).
+        </p>
+
+        <form onSubmit={handleSaveInitial} className="mt-3 space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label
+                htmlFor="init-wallet"
+                className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1"
+              >
+                Wallet Awal (Rp)
+              </label>
+              <input
+                id="init-wallet"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={walletDraft}
+                onChange={(e) => setWalletDraft(e.target.value.replace(/\D/g, ''))}
+                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="init-mbank"
+                className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1"
+              >
+                MBank Awal (Rp)
+              </label>
+              <input
+                id="init-mbank"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={mbankDraft}
+                onChange={(e) => setMbankDraft(e.target.value.replace(/\D/g, ''))}
+                className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[#F6FAF9] text-[16px] font-semibold text-[var(--ink-primary)] tabular-nums focus:bg-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full min-h-[44px] rounded-2xl bg-[var(--bg-app)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
+          >
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Simpan Saldo Awal</span>
+          </button>
+        </form>
+      </section>
+
+      {/* 4. Preferensi */}
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-2.5">
+        <h2 className="text-sm font-bold text-[var(--ink-primary)]">Preferensi</h2>
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--ink-primary)]">
+              Sembunyikan Saldo MBank
+            </p>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Masking angka utama & saldo awal di tab Harian
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={hideMbank}
+            onClick={handleToggleHideMbank}
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-xl text-xs font-semibold shrink-0 transition-colors ${
+              hideMbank
+                ? 'bg-[#005C47] text-white'
+                : 'bg-[var(--bg-app)] text-[var(--ink-primary)]'
+            }`}
+          >
+            {hideMbank ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Aktif</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tampil</span>
+              </>
+            )}
+          </button>
+        </div>
+      </section>
+
+      {/* 5. Info PWA & Cache */}
+      <section className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--ink-primary)]">Info PWA & Cache</h2>
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+              isOnline ? 'bg-[#DDF1EB] text-[#005C47]' : 'bg-[#FCEFEB] text-[#A63B30]'
+            }`}
+          >
+            {isOnline ? (
+              <>
+                <Wifi className="w-3 h-3" aria-hidden="true" />
+                <span>Online</span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-3 h-3" aria-hidden="true" />
+                <span>Offline</span>
+              </>
+            )}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 tabular-nums">
+          <div className="rounded-2xl bg-[var(--bg-app)] p-3">
+            <p className="text-[10px] font-semibold text-[var(--ink-muted)] inline-flex items-center gap-1">
+              <HardDrive className="w-3 h-3" aria-hidden="true" />
+              Data Lokal
+            </p>
+            <p className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+              {state.transactions.length} tx
+            </p>
+            <p className="text-[10px] text-[var(--ink-muted)]">~{storageSizeKB} KB tersimpan</p>
+          </div>
+
+          <div className="rounded-2xl bg-[var(--bg-app)] p-3">
+            <p className="text-[10px] font-semibold text-[var(--ink-muted)]">Cache PWA</p>
+            <p className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+              {cacheCount !== null ? `${cacheCount} bucket` : 'Tidak tersedia'}
+            </p>
+            <p className="text-[10px] text-[var(--ink-muted)]">Mode offline Workbox</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCheckUpdate}
+          className="w-full min-h-[42px] rounded-2xl bg-[#F1F6F5] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-2"
+        >
+          <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+          <span>Cek Pembaruan PWA</span>
         </button>
       </section>
     </div>

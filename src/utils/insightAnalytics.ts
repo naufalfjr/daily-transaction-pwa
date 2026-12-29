@@ -69,13 +69,13 @@ export function buildRealInsightData(
     (tx) => tx.type === 'expense' && tx.category !== 'Slh'
   );
 
-  // Jendela rolling 4 bulan berakhir di focusMonth
-  const visibleMonths = [
-    shiftMonthKey(focusMonth, -3),
-    shiftMonthKey(focusMonth, -2),
-    shiftMonthKey(focusMonth, -1),
-    focusMonth,
-  ];
+  // Jendela carousel 12 bulan berakhir di bulan transaksi terbaru (stabil saat user tap bar)
+  const latestDataMonth = getDefaultInsightFocusMonth(state);
+  const carouselEndMonth = focusMonth > latestDataMonth ? focusMonth : latestDataMonth;
+  const visibleMonths: string[] = [];
+  for (let i = 11; i >= 0; i--) {
+    visibleMonths.push(shiftMonthKey(carouselEndMonth, -i));
+  }
 
   const monthlyFlows: MonthlyFlowSample[] = visibleMonths.map((mKey) => {
     const summary = computeMonthlyLedger(state, mKey);

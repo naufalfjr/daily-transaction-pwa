@@ -80,6 +80,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Color-block flat primary action (+ FAB & Simpan) */
 .btn-matcha-tactile {
   background-color: var(--accent);
