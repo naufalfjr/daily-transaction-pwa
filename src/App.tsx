@@ -142,7 +142,7 @@ export function App() {
               </div>
             }
           >
-            <InsightTab />
+            <InsightTab state={state} />
           </Suspense>
         ) : (
           <Suspense

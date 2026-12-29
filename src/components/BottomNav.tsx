@@ -1,4 +1,4 @@
-import { CalendarDays, LineChart, PieChart, Plus } from 'lucide-react';
+import { CalendarDays, LineChart, PieChart, Plus, Sparkles } from 'lucide-react';
 
 export type ActiveTab = 'daily' | 'insight' | 'recap';
 
@@ -12,13 +12,13 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed left-3 right-3 mx-auto max-w-[380px] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 rounded-full bg-white/95 backdrop-blur-xl ring-1 ring-[#005C47]/15 shadow-[0_12px_32px_rgba(12,34,32,0.16)] px-2.5 py-2 flex items-center justify-between gap-1"
+      className="fixed left-3 right-3 mx-auto max-w-[390px] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 rounded-full bg-white/95 backdrop-blur-xl ring-1 ring-[#005C47]/15 shadow-[0_12px_32px_rgba(12,34,32,0.16)] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
     >
       <button
         type="button"
         onClick={() => onSelectTab('insight')}
         aria-current={activeTab === 'insight' ? 'page' : undefined}
-        className={`flex items-center justify-center gap-1 min-h-[42px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
           activeTab === 'insight'
             ? 'bg-[#008C8D]/12 text-[#008C8D]'
             : 'text-[#4B5D5C] hover:text-[#142323]'
@@ -32,7 +32,7 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
         type="button"
         onClick={() => onSelectTab('daily')}
         aria-current={activeTab === 'daily' ? 'page' : undefined}
-        className={`flex items-center justify-center gap-1 min-h-[42px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
           activeTab === 'daily'
             ? 'bg-[#008C8D]/12 text-[#008C8D]'
             : 'text-[#4B5D5C] hover:text-[#142323]'
@@ -42,20 +42,22 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
         <span>Harian</span>
       </button>
 
-      <button
-        type="button"
-        onClick={onOpenAdd}
-        aria-label="Tambah transaksi baru"
-        className="w-12 h-12 rounded-full bg-[#008C8D] text-white ring-4 ring-white inline-flex items-center justify-center shrink-0 hover:brightness-95 active:scale-95 transition-transform"
-      >
-        <Plus className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
-      </button>
+      <div className="flex items-center justify-center">
+        <button
+          type="button"
+          onClick={onOpenAdd}
+          aria-label="Tambah transaksi baru"
+          className="w-12 h-12 rounded-full bg-[#008C8D] text-white ring-4 ring-white inline-flex items-center justify-center shrink-0 hover:brightness-95 active:scale-95 transition-transform"
+        >
+          <Plus className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
+        </button>
+      </div>
 
       <button
         type="button"
         onClick={() => onSelectTab('recap')}
         aria-current={activeTab === 'recap' ? 'page' : undefined}
-        className={`flex items-center justify-center gap-1 min-h-[42px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
           activeTab === 'recap'
             ? 'bg-[#008C8D]/12 text-[#008C8D]'
             : 'text-[#4B5D5C] hover:text-[#142323]'
@@ -63,6 +65,18 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
       >
         <PieChart className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Rekap</span>
+      </button>
+
+      {/* Item placeholder sementara untuk uji visual simetri (preview / disabled) */}
+      <button
+        type="button"
+        disabled
+        aria-label="Fitur mendatang (preview, belum aktif)"
+        title="Preview (segera hadir)"
+        className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-medium text-[#4B5D5C]/50 whitespace-nowrap"
+      >
+        <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Soon</span>
       </button>
     </nav>
   );

@@ -2,6 +2,7 @@ import type { ExpenseCategoryCode } from '../types/finance';
 
 export interface MonthlyFlowSample {
   month: string;
+  monthKey?: string;
   income: number;
   expense: number;
   net: number;
@@ -10,6 +11,7 @@ export interface MonthlyFlowSample {
 export interface CategoryTrendSample {
   code: ExpenseCategoryCode;
   deltaPct: number; // positif = naik, negatif = turun
+  isNew?: boolean; // true jika bulan sebelumnya 0/kosong
 }
 
 export interface TopMerchantSample {
