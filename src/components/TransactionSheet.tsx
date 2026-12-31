@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Trash2, Unlock, X } from 'lucide-react';
+import { ChevronDown, Lock, Trash2, Unlock, X } from 'lucide-react';
 import {
   getCategoryColor,
   getCategoryMeta,
@@ -1008,20 +1008,20 @@ export function TransactionSheet({
 
               {/* Pintu 1: Tambah ke Target (opsional, otomatis set kategori Tabungan) */}
               {type === 'expense' && sinkingFunds.length > 0 && (
-                <div className="rounded-2xl bg-[#F4F7F6] border border-[rgba(17,24,39,0.06)] px-3.5 py-2 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="tx-linked-target"
-                      className="text-[12px] font-semibold text-[#142323] shrink-0"
-                    >
-                      Tambah ke Target
-                    </label>
+                <div>
+                  <label
+                    htmlFor="tx-linked-target"
+                    className="block text-[11px] font-semibold text-[#4B5D5C] mb-1"
+                  >
+                    Tambah ke Target (Opsional)
+                  </label>
+                  <div className="relative">
                     <select
                       id="tx-linked-target"
                       disabled={effectivelyLocked}
                       value={linkedTargetId}
                       onChange={(e) => handleSelectTarget(e.target.value)}
-                      className="max-w-[58%] h-8 px-3 rounded-full bg-white border border-[#005C47]/15 text-[16px] sm:text-xs font-semibold text-[#142323] focus:outline-none focus:border-[#005C47]/45 disabled:opacity-60"
+                      className="w-full h-10 pl-3.5 pr-10 rounded-full border border-[#005C47]/15 bg-[#F7FAF9] text-[16px] sm:text-sm font-medium text-[#142323] appearance-none truncate focus:bg-white focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15 focus:outline-none transition-colors disabled:opacity-60"
                     >
                       <option value="">Tidak ada</option>
                       {sinkingFunds.map((f) => (
@@ -1030,9 +1030,13 @@ export function TransactionSheet({
                         </option>
                       ))}
                     </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-4 h-4 text-[#6B7E7B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    />
                   </div>
                   {linkedTargetId && (
-                    <p className="text-[10px] font-medium text-[#005C47]">
+                    <p className="mt-1 px-1 text-[10px] font-medium text-[#005C47]">
                       Otomatis dicatat sebagai kategori Tabungan · di luar Total keluar Insight.
                     </p>
                   )}
