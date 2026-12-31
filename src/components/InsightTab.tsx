@@ -14,6 +14,7 @@ import {
 } from '../utils/insightAnalytics';
 import { getCurrentMonthKey } from '../utils/ledger';
 import { CategoryIcon } from './CategoryIcon';
+import { SpendingPaceCard } from './SpendingPaceCard';
 
 const BUDGET_STORAGE_KEY = 'kas_harian_insight_budgets_v1';
 const DEFAULT_WARNING_PCT = 80;
@@ -27,6 +28,7 @@ const DEFAULT_BUDGET_TARGETS: Record<ExpenseCategoryCode, number> = {
   Top: 500_000,
   Kes: 400_000,
   Slh: 0,
+  Tab: 0,
 };
 
 interface BudgetPreferences {
@@ -543,6 +545,26 @@ export default function InsightTab({ state }: InsightTabProps) {
             </section>
           )}
 
+          {/* Tabungan / Alokasi Target (di luar Total keluar) */}
+          {data.tabunganCount > 0 && (
+            <section
+              aria-label={`Ringkasan tabungan ${focusLabel}`}
+              className="bg-[#ECFDF3] rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#005C47]"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#D5F5E3] text-[10px] font-semibold text-[#005C47] shrink-0">
+                  Tabungan
+                </span>
+                <span className="text-[11px] font-medium truncate">
+                  {data.tabunganCount} item · di luar Total keluar
+                </span>
+              </div>
+              <span className="font-semibold text-[#005C47] tabular-nums shrink-0">
+                {idr.format(data.tabunganTotal)}
+              </span>
+            </section>
+          )}
+
           {/* 3. Pengeluaran per Kategori (Donut / Ring Chart SVG ringan + legenda) */}
           <section
             aria-label={`Pengeluaran per kategori ${focusLabel}`}
@@ -650,6 +672,13 @@ export default function InsightTab({ state }: InsightTabProps) {
               );
             })()}
           </section>
+
+          {/* 3b. Laju Pengeluaran (Cumulative Spending Pace MoM) */}
+          <SpendingPaceCard
+            transactions={state.transactions}
+            focusMonth={focusMonth}
+            focusLabel={focusLabel}
+          />
 
           {/* 4. Pola Hari: Weekday vs Weekend (tanpa bar panjang di bawah) */}
           <section

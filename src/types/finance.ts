@@ -12,7 +12,8 @@ export type ExpenseCategoryCode =
   | 'Tgh'
   | 'Top'
   | 'Kes'
-  | 'Slh';
+  | 'Slh'
+  | 'Tab';
 
 export interface Transaction {
   id: string;
@@ -23,6 +24,7 @@ export interface Transaction {
   account?: AccountType;
   category?: ExpenseCategoryCode;
   incomeTag?: IncomeTag;
+  linkedTargetId?: string;
   isLocked: boolean;
   createdAt: number;
 }

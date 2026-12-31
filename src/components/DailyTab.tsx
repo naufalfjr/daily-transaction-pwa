@@ -32,6 +32,7 @@ import type { LedgerState } from '../types/finance';
 import { ArchiveFeedView } from './ArchiveFeedView';
 import { BalanceCards } from './BalanceCards';
 import { CategoryIcon } from './CategoryIcon';
+import { SwipeableTxRow } from './SwipeableTxRow';
 
 interface DailyTabProps {
   state: LedgerState;
@@ -39,6 +40,8 @@ interface DailyTabProps {
   manualUnlockedDates: Record<string, boolean>;
   onChangeMonth: (monthKey: string) => void;
   onEditTransaction: (tx: Transaction) => void;
+  onDuplicateTransaction: (tx: Transaction) => void;
+  onDeleteTransaction: (id: string) => void;
   onToggleTxLock: (id: string) => void;
   onToggleDateLock: (date: string, locked: boolean) => void;
   onOpenAdd: () => void;
@@ -170,6 +173,8 @@ export function DailyTab({
   manualUnlockedDates,
   onChangeMonth,
   onEditTransaction,
+  onDuplicateTransaction,
+  onDeleteTransaction,
   onToggleTxLock,
   onToggleDateLock,
   onOpenAdd,
@@ -180,6 +185,7 @@ export function DailyTab({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [tableCollapsedDates, setTableCollapsedDates] = useState<Record<string, boolean>>({});
   const [feedExpandOverrides, setFeedExpandOverrides] = useState<Record<string, boolean>>({});
+  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
 
   const isCurrentMonth = selectedMonth === getCurrentMonthKey();
 
@@ -385,6 +391,8 @@ const GROUP_CARD_CLASS =
           searchQuery={searchQuery}
           manualUnlockedDates={manualUnlockedDates}
           onEditTransaction={onEditTransaction}
+          onDuplicateTransaction={onDuplicateTransaction}
+          onDeleteTransaction={onDeleteTransaction}
           onToggleTxLock={onToggleTxLock}
           onToggleDateLock={onToggleDateLock}
           onSwitchToTable={() => setViewMode('table')}
@@ -491,12 +499,22 @@ const GROUP_CARD_CLASS =
                         ? getCategoryColor(tx.category)
                         : null;
                     return (
-                      <div
+                      <SwipeableTxRow
                         key={tx.id}
-                        className={`flex items-center gap-2.5 px-3.5 py-2.5 transition-colors ${
+                        id={tx.id}
+                        isOpen={openSwipeId === tx.id}
+                        onOpen={setOpenSwipeId}
+                        onClose={() => setOpenSwipeId(null)}
+                        onDuplicate={() => onDuplicateTransaction(tx)}
+                        onDelete={() =>
+                          effectiveLocked
+                            ? onEditTransaction(tx)
+                            : onDeleteTransaction(tx.id)
+                        }
+                        rowClassName={`flex items-center gap-2.5 px-3.5 py-2.5 transition-colors ${
                           isCorrection
                             ? 'bg-[#E6ECEA]'
-                            : 'hover:bg-[#F7FAF9] active:bg-[#EFF5F3]'
+                            : 'bg-white hover:bg-[#F7FAF9] active:bg-[#EFF5F3]'
                         }`}
                       >
                         <button
@@ -559,7 +577,7 @@ const GROUP_CARD_CLASS =
                             <Unlock className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
                           )}
                         </button>
-                      </div>
+                      </SwipeableTxRow>
                     );
                   })}
                 </div>

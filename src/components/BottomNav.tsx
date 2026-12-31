@@ -1,6 +1,6 @@
-import { CalendarDays, LineChart, Plus, Settings2, Sparkles } from 'lucide-react';
+import { CalendarDays, LineChart, Plus, Settings2, Target } from 'lucide-react';
 
-export type ActiveTab = 'daily' | 'insight' | 'recap';
+export type ActiveTab = 'daily' | 'insight' | 'recap' | 'target';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
@@ -67,16 +67,18 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
         <span>Sistem</span>
       </button>
 
-      {/* Item placeholder sementara untuk uji visual simetri (preview / disabled) */}
       <button
         type="button"
-        disabled
-        aria-label="Fitur mendatang (preview, belum aktif)"
-        title="Preview (segera hadir)"
-        className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-medium text-[#4B5D5C]/50 whitespace-nowrap"
+        onClick={() => onSelectTab('target')}
+        aria-current={activeTab === 'target' ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
+          activeTab === 'target'
+            ? 'bg-[#008C8D]/12 text-[#008C8D]'
+            : 'text-[#4B5D5C] hover:text-[#142323]'
+        }`}
       >
-        <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>Soon</span>
+        <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Target</span>
       </button>
     </nav>
   );

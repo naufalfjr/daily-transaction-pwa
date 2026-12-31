@@ -72,6 +72,13 @@ export const CATEGORY_COLORS: Record<ExpenseCategoryCode, CategoryColorToken> = 
     solidText: '#FFFFFF',
     barColor: '#5A5852',
   },
+  Tab: {
+    softBg: '#ECFDF3',
+    softText: '#005C47',
+    solidBg: '#005C47',
+    solidText: '#FFFFFF',
+    barColor: '#005C47',
+  },
 };
 
 export const EXPENSE_CATEGORIES: CategoryMeta[] = [
@@ -83,6 +90,7 @@ export const EXPENSE_CATEGORIES: CategoryMeta[] = [
   { code: 'Top', label: 'Top-Up E-Wallet', shortLabel: 'Top-Up' },
   { code: 'Kes', label: 'Kesehatan', shortLabel: 'Kesehatan' },
   { code: 'Slh', label: 'Selisih Kas', shortLabel: 'Selisih', isSystem: true },
+  { code: 'Tab', label: 'Tabungan', shortLabel: 'Tabungan', isSystem: true },
 ];
 
 export const USER_EXPENSE_CATEGORIES = EXPENSE_CATEGORIES.filter((c) => !c.isSystem);

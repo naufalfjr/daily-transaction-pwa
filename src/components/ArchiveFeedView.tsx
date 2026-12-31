@@ -27,6 +27,7 @@ import {
   matchesTransactionQuery,
 } from '../utils/uiHelpers';
 import { CategoryIcon } from './CategoryIcon';
+import { SwipeableTxRow } from './SwipeableTxRow';
 
 type AccountFilter = 'all' | 'mbank' | 'wallet';
 
@@ -52,6 +53,8 @@ interface ArchiveFeedViewProps {
   searchQuery: string;
   manualUnlockedDates: Record<string, boolean>;
   onEditTransaction: (tx: Transaction) => void;
+  onDuplicateTransaction: (tx: Transaction) => void;
+  onDeleteTransaction: (id: string) => void;
   onToggleTxLock: (id: string) => void;
   onToggleDateLock: (date: string, locked: boolean) => void;
   onSwitchToTable: () => void;
@@ -197,6 +200,8 @@ export function ArchiveFeedView({
   searchQuery,
   manualUnlockedDates,
   onEditTransaction,
+  onDuplicateTransaction,
+  onDeleteTransaction,
   onToggleTxLock,
   onToggleDateLock,
   onSwitchToTable,
@@ -206,6 +211,7 @@ export function ArchiveFeedView({
   const [accountFilter, setAccountFilter] = useState<AccountFilter>('all');
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
+  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
   const dayRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const allMonthLocked =
@@ -754,12 +760,22 @@ export function ArchiveFeedView({
                                     ? getCategoryColor(tx.category)
                                     : null;
                                 return (
-                                  <div
+                                  <SwipeableTxRow
                                     key={tx.id}
-                                    className={`flex items-center gap-2.5 ${
+                                    id={tx.id}
+                                    isOpen={openSwipeId === tx.id}
+                                    onOpen={setOpenSwipeId}
+                                    onClose={() => setOpenSwipeId(null)}
+                                    onDuplicate={() => onDuplicateTransaction(tx)}
+                                    onDelete={() =>
+                                      effectiveLocked
+                                        ? onEditTransaction(tx)
+                                        : onDeleteTransaction(tx.id)
+                                    }
+                                    rowClassName={`flex items-center gap-2.5 ${
                                       isCorrection
                                         ? 'bg-[#E6ECEA] px-4 py-3'
-                                        : 'pl-9 pr-2 py-2'
+                                        : 'bg-[#F7FAF9] pl-9 pr-2 py-2'
                                     }`}
                                   >
                                     <button
@@ -833,7 +849,7 @@ export function ArchiveFeedView({
                                         />
                                       )}
                                     </button>
-                                  </div>
+                                  </SwipeableTxRow>
                                 );
                               })}
                             </div>

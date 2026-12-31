@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Trash2, Unlock, X } from 'lucide-react';
+import { ChevronDown, Lock, Trash2, Unlock, X } from 'lucide-react';
 import {
   getCategoryColor,
   getCategoryMeta,
@@ -12,12 +12,18 @@ import type {
   Transaction,
   TransactionType,
 } from '../types/finance';
-import { formatIDR, getTodayISO } from '../utils/ledger';
+import { formatCompactIDR, formatIDR, getTodayISO } from '../utils/ledger';
+import type { TransactionPreset } from '../utils/presets';
+import type { SinkingFund } from '../utils/sinkingFunds';
 import { CategoryIcon } from './CategoryIcon';
 import { CompactDatePicker } from './CompactDatePicker';
 
 interface TransactionSheetProps {
   editingTx: Transaction | null;
+  presetTx?: Transaction | null;
+  presets?: TransactionPreset[];
+  sinkingFunds?: SinkingFund[];
+  onOpenManagePresets?: () => void;
   isAutoLocked?: boolean;
   defaultDate?: string;
   onUnlockAutoDay?: (date: string) => void;
@@ -322,6 +328,10 @@ function parseBulkLines(
 
 export function TransactionSheet({
   editingTx,
+  presetTx = null,
+  presets = [],
+  sinkingFunds = [],
+  onOpenManagePresets,
   isAutoLocked = false,
   defaultDate,
   onUnlockAutoDay,
@@ -330,24 +340,53 @@ export function TransactionSheet({
   onSaveBulk,
   onDelete,
 }: TransactionSheetProps) {
+  const seed = editingTx ?? presetTx;
   const bulkTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [inputMode, setInputMode] = useState<InputMode>('single');
   const [bulkDirection, setBulkDirection] = useState<BulkDirection>('expense');
   const [bulkText, setBulkText] = useState<string>('');
-  const [type, setType] = useState<TransactionType>(() => editingTx?.type ?? 'expense');
+  const [type, setType] = useState<TransactionType>(() => seed?.type ?? 'expense');
   const [date, setDate] = useState<string>(() => editingTx?.date ?? defaultDate ?? getTodayISO());
-  const [title, setTitle] = useState<string>(() => editingTx?.title ?? '');
+  const [title, setTitle] = useState<string>(() => seed?.title ?? '');
   const [amountDraft, setAmountDraft] = useState<string>(() =>
-    editingTx && editingTx.amount !== 0 ? String(Math.abs(editingTx.amount)) : ''
+    seed && seed.amount !== 0 ? String(Math.abs(seed.amount)) : ''
   );
-  const [account, setAccount] = useState<AccountType>(() => editingTx?.account ?? 'wallet');
-  const [category, setCategory] = useState<ExpenseCategoryCode>(() => editingTx?.category ?? 'Kns');
-  const [incomeTag, setIncomeTag] = useState<IncomeTag>(() => editingTx?.incomeTag ?? 'Lainnya');
+  const [account, setAccount] = useState<AccountType>(() => seed?.account ?? 'wallet');
+  const [category, setCategory] = useState<ExpenseCategoryCode>(() => seed?.category ?? 'Kns');
+  const [incomeTag, setIncomeTag] = useState<IncomeTag>(() => seed?.incomeTag ?? 'Lainnya');
+  const [linkedTargetId, setLinkedTargetId] = useState<string>(() => seed?.linkedTargetId ?? '');
   const [isLocked, setIsLocked] = useState<boolean>(() => editingTx?.isLocked ?? false);
   const [autoLockDismissed, setAutoLockDismissed] = useState<boolean>(false);
   const effectivelyLocked = isLocked || (isAutoLocked && !autoLockDismissed);
-  const [adjustmentSign] = useState<1 | -1>(() => (editingTx && editingTx.amount < 0 ? -1 : 1));
+  const [adjustmentSign] = useState<1 | -1>(() => (seed && seed.amount < 0 ? -1 : 1));
   const [errorMsg, setErrorMsg] = useState<string>('');
+
+  const handleSelectTarget = (nextId: string) => {
+    setLinkedTargetId(nextId);
+    if (nextId) {
+      setCategory('Tab');
+      if (!title.trim()) {
+        const target = sinkingFunds.find((f) => f.id === nextId);
+        if (target) setTitle(`Tabungan · ${target.nama}`);
+      }
+    } else if (category === 'Tab') {
+      setCategory('Kns');
+    }
+  };
+
+  const handleApplyPreset = (preset: TransactionPreset) => {
+    setType(preset.type);
+    setTitle(preset.title);
+    setAmountDraft(preset.amount && preset.amount > 0 ? String(preset.amount) : '');
+    if (preset.type === 'expense' && preset.category) {
+      setCategory(preset.category);
+    }
+    if (preset.type === 'income' && preset.incomeTag) {
+      setIncomeTag(preset.incomeTag);
+    }
+    setAccount(preset.account);
+    setErrorMsg('');
+  };
 
   const bulkPreview = useMemo(
     () => parseBulkLines(bulkText, bulkDirection, category, account),
@@ -452,8 +491,16 @@ export function TransactionSheet({
         title: cleanTitle,
         amount: finalAmount,
         account: type === 'withdrawal' ? undefined : type === 'adjustment' ? 'wallet' : account,
-        category: type === 'expense' ? category : type === 'adjustment' ? 'Slh' : undefined,
+        category:
+          type === 'expense'
+            ? linkedTargetId
+              ? 'Tab'
+              : category
+            : type === 'adjustment'
+              ? 'Slh'
+              : undefined,
         incomeTag: type === 'income' ? incomeTag : undefined,
+        ...(type === 'expense' && linkedTargetId ? { linkedTargetId } : {}),
         isLocked,
       },
       editingTx?.id
@@ -788,6 +835,41 @@ export function TransactionSheet({
           ) : (
             /* Mode Satuan */
             <>
+              {/* Quick Presets kustom dari tx_presets_v1 + shortcut + Atur */}
+              {!editingTx && (
+                <div className="space-y-1">
+                  <span className="block px-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#6B7E7B]">
+                    Quick Presets
+                  </span>
+                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {presets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleApplyPreset(preset)}
+                        className="px-3 h-8 rounded-full bg-[#F4F7F6] border border-[rgba(17,24,39,0.06)] hover:bg-[#ECFDF3] hover:text-[#005C47] text-[11px] font-semibold text-[#142323] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums active:scale-95 transition-colors"
+                      >
+                        <span className="max-w-[112px] truncate">{preset.title}</span>
+                        {preset.amount ? (
+                          <span className="text-[#4B5D5C] font-medium">
+                            {formatCompactIDR(preset.amount)}
+                          </span>
+                        ) : null}
+                      </button>
+                    ))}
+                    {onOpenManagePresets && (
+                      <button
+                        type="button"
+                        onClick={onOpenManagePresets}
+                        className="px-3 h-8 rounded-full bg-white border border-[#005C47]/20 text-[#005C47] hover:bg-[#ECFDF3] text-[11px] font-semibold whitespace-nowrap shrink-0 active:scale-95 transition-colors"
+                      >
+                        + Atur
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {effectivelyLocked && (
                 <div className="rounded-xl bg-[#FCEFEB] px-3 py-2 text-[11px] font-medium text-[#A63B30]">
                   {isAutoLocked && !autoLockDismissed && !isLocked
@@ -924,8 +1006,45 @@ export function TransactionSheet({
                 )}
               </div>
 
+              {/* Pintu 1: Tambah ke Target (opsional, otomatis set kategori Tabungan) */}
+              {type === 'expense' && sinkingFunds.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="tx-linked-target"
+                    className="block text-[11px] font-semibold text-[#4B5D5C] mb-1"
+                  >
+                    Tambah ke Target (Opsional)
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="tx-linked-target"
+                      disabled={effectivelyLocked}
+                      value={linkedTargetId}
+                      onChange={(e) => handleSelectTarget(e.target.value)}
+                      className="w-full h-10 pl-3.5 pr-10 rounded-full border border-[#005C47]/15 bg-[#F7FAF9] text-[16px] sm:text-sm font-medium text-[#142323] appearance-none truncate focus:bg-white focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15 focus:outline-none transition-colors disabled:opacity-60"
+                    >
+                      <option value="">Tidak ada</option>
+                      {sinkingFunds.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.nama}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-4 h-4 text-[#6B7E7B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    />
+                  </div>
+                  {linkedTargetId && (
+                    <p className="mt-1 px-1 text-[10px] font-medium text-[#005C47]">
+                      Otomatis dicatat sebagai kategori Tabungan · di luar Total keluar Insight.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Kategori Pengeluaran */}
-              {type === 'expense' && (
+              {type === 'expense' && !linkedTargetId && (
                 <div>
                   <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1.5">Kategori</span>
                   <div className="grid grid-cols-2 gap-1.5">
