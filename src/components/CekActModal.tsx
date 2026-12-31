@@ -51,45 +51,55 @@ export function CekActModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1E2421]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#142323]/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cek-act-title"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
-      <div className="relative w-full max-w-md bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl border border-[#E6E0CE] shadow-xl p-5 pb-safe-sheet">
-        <div className="flex items-center justify-between pb-3 border-b border-[#ECE6D6]">
-          <div className="flex items-center gap-2">
-            <Scale className="w-4 h-4 text-[#0B6362]" aria-hidden="true" />
-            <h2 id="cek-act-title" className="text-base font-semibold text-[#1E2421]">
+      <div className="relative w-full max-w-md bg-white rounded-t-[28px] sm:rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+        <div
+          aria-hidden="true"
+          className="w-9 h-1 rounded-full bg-[#D1DBD8] mx-auto mb-2.5 sm:hidden"
+        />
+
+        <div className="flex items-center justify-between pb-3 border-b border-[rgba(17,24,39,0.06)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-[#ECFDF3] text-[#005C47] inline-flex items-center justify-center shrink-0">
+              <Scale className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <h2 id="cek-act-title" className="text-[15px] font-bold text-[#142323] truncate">
               Cek Cash Aktual (Cek Act)
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-[#525853] hover:bg-[#F6F3E7]"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#4B5D5C] hover:bg-[#F4F7F6] shrink-0"
             aria-label="Tutup modal Cek Act"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="mt-4 space-y-4">
-          <div className="rounded-xl bg-[#FBF1E3] border border-[#EBD4B4] px-3.5 py-2.5 flex items-center justify-between">
-            <span className="text-xs font-medium text-[#8A4A12]">Saldo Wallet Sistem</span>
-            <span className="text-sm font-semibold text-[#1E2421] tabular-nums">
+        <form onSubmit={handleConfirm} className="mt-3.5 space-y-3.5">
+          <div className="rounded-2xl bg-[#F4F7F6] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#4B5D5C]">Saldo Wallet Sistem</span>
+            <span className="text-sm font-bold text-[#142323] tabular-nums">
               {formatIDR(systemWalletBalance)}
             </span>
           </div>
 
           <div>
-            <label htmlFor="actual-cash" className="block text-xs font-medium text-[#525853] mb-1.5">
-              Nominal Cash Fisik Aktual (Rp)
+            <label htmlFor="actual-cash" className="block text-[11px] font-semibold text-[#4B5D5C] mb-1.5">
+              Nominal Cash Fisik Aktual
             </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#525853]">
+            <div className="h-11 px-4 rounded-full bg-[#F7FAF9] border border-[#005C47]/15 flex items-center gap-2 transition-colors focus-within:bg-white focus-within:border-[#005C47]/45 focus-within:ring-2 focus-within:ring-[#005C47]/15">
+              <span
+                aria-hidden="true"
+                className="text-xs font-semibold text-[#6B7E7B] select-none shrink-0"
+              >
                 Rp
               </span>
               <input
@@ -100,28 +110,26 @@ export function CekActModal({
                 value={actualDraft}
                 onChange={(e) => setActualDraft(e.target.value.replace(/\D/g, ''))}
                 placeholder="0"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#E6E0CE] bg-[#FCF9F2] text-lg font-semibold text-[#1E2421] tabular-nums focus:bg-[#FFFDF9] focus:border-[#0E7C7B] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-[16px] font-bold text-[#142323] tabular-nums placeholder:text-[#9AA8A5] focus:outline-none"
               />
             </div>
           </div>
 
           {hasInput && (
-            <div className="rounded-xl bg-[#F6F3E7] border border-[#E6E0CE] p-3.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[#525853]">Selisih (Aktual - Sistem)</span>
+            <div className="rounded-2xl bg-[#F4F7F6] border border-[rgba(17,24,39,0.06)] p-3.5 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#4B5D5C]">
+                  Selisih (Aktual - Sistem)
+                </span>
                 <span
-                  className={`text-sm font-semibold tabular-nums ${
-                    diff === 0
-                      ? 'text-[#0B6362]'
-                      : diff > 0
-                        ? 'text-[#0B6362]'
-                        : 'text-[#A83D32]'
+                  className={`text-sm font-bold tabular-nums ${
+                    diff >= 0 ? 'text-[#005C47]' : 'text-[#A63B30]'
                   }`}
                 >
                   {diff > 0 ? `+${formatIDR(diff)}` : formatIDR(diff)}
                 </span>
               </div>
-              <p className="text-[11px] text-[#525853]">
+              <p className="text-[11px] text-[#4B5D5C] leading-snug">
                 {diff === 0
                   ? 'Cash fisik sudah cocok dengan catatan sistem.'
                   : `Akan dibuat 1 transaksi penyesuaian (Selisih Kas / Slh) bertanggal ${formatDateHeader(adjustmentDate)} agar saldo Wallet cocok.`}
@@ -129,18 +137,18 @@ export function CekActModal({
             </div>
           )}
 
-          <div className="flex items-center gap-2.5 pt-1">
+          <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] px-4 rounded-xl border border-[#E6E0CE] bg-[#FFFDF9] text-xs font-semibold text-[#525853]"
+              className="h-11 px-4 rounded-full bg-[#F4F7F6] text-xs font-semibold text-[#4B5D5C] hover:text-[#142323] transition-colors"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={!hasInput}
-              className="flex-1 min-h-[48px] rounded-xl text-sm font-semibold btn-matcha-tactile disabled:opacity-50"
+              className="flex-1 h-11 rounded-full bg-[#005C47] hover:bg-[#004A39] text-white text-sm font-semibold active:scale-[0.98] transition-colors disabled:opacity-50"
             >
               {diff === 0 ? 'Sudah Cocok' : 'Buat Transaksi Selisih'}
             </button>

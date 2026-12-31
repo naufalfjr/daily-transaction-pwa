@@ -42,10 +42,10 @@ export function BalanceCards({
 
   return (
     <section aria-label="Ringkasan saldo akun" className="grid grid-cols-2 gap-2.5 min-w-0">
-      {/* Kartu Saldo MBank - Color-Block Flat */}
+      {/* Kartu Saldo MBank - Mars Sparkling */}
       <div
         style={{ backgroundColor: 'var(--mbank-bg)', color: 'var(--mbank-text)' }}
-        className="rounded-3xl p-4 flex flex-col justify-between min-w-0 transition-colors"
+        className="rounded-[24px] p-4 flex flex-col justify-between min-w-0 shadow-[0_1px_2px_rgba(0,92,71,0.12),0_10px_24px_-14px_rgba(0,92,71,0.4)] transition-colors"
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold min-w-0">
@@ -88,10 +88,10 @@ export function BalanceCards({
         </div>
       </div>
 
-      {/* Kartu Saldo Wallet (Cash) - Color-Block Flat */}
+      {/* Kartu Saldo Wallet (Cash) - Mars Sparkling */}
       <div
         style={{ backgroundColor: 'var(--wallet-bg)', color: 'var(--wallet-text)' }}
-        className="rounded-3xl p-4 flex flex-col justify-between min-w-0 transition-colors"
+        className="rounded-[24px] p-4 flex flex-col justify-between min-w-0 shadow-[0_1px_2px_rgba(20,34,25,0.08),0_10px_24px_-14px_rgba(20,34,25,0.2)] transition-colors"
       >
         <div className="flex items-center justify-between gap-1 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold min-w-0">

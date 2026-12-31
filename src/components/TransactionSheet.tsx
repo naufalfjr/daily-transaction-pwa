@@ -476,9 +476,14 @@ export function TransactionSheet({
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
-      <div className="relative w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+      <div className="relative w-full max-w-lg bg-white rounded-t-[28px] sm:rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] max-h-[92dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
         {/* Header Ringkas */}
-        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-4 pt-3 pb-2.5 border-b border-[#DCE5E3] flex items-center justify-between gap-2">
+        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-4 pt-2.5 pb-2.5 border-b border-[rgba(17,24,39,0.06)]">
+          <div
+            aria-hidden="true"
+            className="w-9 h-1 rounded-full bg-[#D1DBD8] mx-auto mb-2 sm:hidden"
+          />
+          <div className="flex items-center justify-between gap-2">
           <h2 id="sheet-title" className="text-[15px] font-bold text-[#142323] truncate">
             {editingTx ? 'Edit Transaksi' : 'Catat Transaksi'}
           </h2>
@@ -487,7 +492,7 @@ export function TransactionSheet({
               <div
                 role="tablist"
                 aria-label="Mode input transaksi"
-                className="inline-flex items-center bg-[#F1F6F5] p-0.5 rounded-xl"
+                className="inline-flex items-center bg-[#F4F7F6] p-0.5 rounded-full"
               >
                 <button
                   type="button"
@@ -497,8 +502,8 @@ export function TransactionSheet({
                     setInputMode('single');
                     setErrorMsg('');
                   }}
-                  className={`px-2.5 min-h-[28px] rounded-lg text-[11px] font-semibold transition-colors ${
-                    inputMode === 'single' ? 'bg-white text-[#008C8D]' : 'text-[#4B5D5C]'
+                  className={`px-3 h-7 rounded-full text-[11px] font-semibold transition-colors ${
+                    inputMode === 'single' ? 'bg-[#005C47] text-white' : 'text-[#4B5D5C]'
                   }`}
                 >
                   Satuan
@@ -511,8 +516,8 @@ export function TransactionSheet({
                     setInputMode('bulk');
                     setErrorMsg('');
                   }}
-                  className={`px-2.5 min-h-[28px] rounded-lg text-[11px] font-semibold transition-colors ${
-                    inputMode === 'bulk' ? 'bg-white text-[#008C8D]' : 'text-[#4B5D5C]'
+                  className={`px-3 h-7 rounded-full text-[11px] font-semibold transition-colors ${
+                    inputMode === 'bulk' ? 'bg-[#005C47] text-white' : 'text-[#4B5D5C]'
                   }`}
                 >
                   Bulk
@@ -531,10 +536,10 @@ export function TransactionSheet({
                     setIsLocked((prev) => !prev);
                   }
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-xl text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-semibold ${
                   effectivelyLocked
-                    ? 'bg-[#DDF1EB] text-[#005C47]'
-                    : 'bg-[#F1F6F5] text-[#4B5D5C]'
+                    ? 'bg-[#ECFDF3] text-[#005C47]'
+                    : 'bg-[#F4F7F6] text-[#4B5D5C]'
                 }`}
                 aria-label={effectivelyLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'}
               >
@@ -554,60 +559,63 @@ export function TransactionSheet({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-[#4B5D5C] hover:bg-[#F1F6F5]"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#4B5D5C] hover:bg-[#F4F7F6]"
               aria-label="Tutup form"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="px-4 pt-3 pb-2 space-y-2.5">
           {!editingTx && inputMode === 'bulk' ? (
-            /* Mode Bulk Input */
-            <div className="space-y-2.5">
-              {/* Toggle Arah Default & Akun Default */}
-              <div className="grid grid-cols-2 gap-2">
+            /* Mode Bulk Input (grouped inset iOS + soft-polished-ui + mars-sparkling) */
+            <div className="space-y-3">
+              {/* Toggle Arah Default & Akun Default (seragam, tenang, tanpa tabrakan warna) */}
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">
+                  <span className="block px-1 text-[11px] font-semibold text-[#4B5D5C] mb-1">
                     Arah Default
                   </span>
-                  <div className="grid grid-cols-2 gap-1 bg-[#F1F6F5] p-0.5 rounded-xl min-h-[38px]">
+                  <div className="grid grid-cols-2 gap-0.5 bg-[#F4F7F6] p-0.5 rounded-full h-9">
                     <button
                       type="button"
                       onClick={() => setBulkDirection('expense')}
-                      className={`rounded-lg text-[11px] font-bold transition-colors ${
+                      className={`rounded-full text-[11px] font-semibold transition-all ${
                         bulkDirection === 'expense'
-                          ? 'bg-[#C45246] text-white'
+                          ? 'bg-white text-[#142323] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
                           : 'text-[#4B5D5C]'
                       }`}
                     >
-                      Pengeluaran
+                      Keluar
                     </button>
                     <button
                       type="button"
                       onClick={() => setBulkDirection('income')}
-                      className={`rounded-lg text-[11px] font-bold transition-colors ${
+                      className={`rounded-full text-[11px] font-semibold transition-all ${
                         bulkDirection === 'income'
-                          ? 'bg-[#008C8D] text-white'
+                          ? 'bg-white text-[#005C47] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
                           : 'text-[#4B5D5C]'
                       }`}
                     >
-                      Pemasukan
+                      Masuk
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">
+                  <span className="block px-1 text-[11px] font-semibold text-[#4B5D5C] mb-1">
                     Akun Default
                   </span>
-                  <div className="grid grid-cols-2 gap-1 bg-[#F1F6F5] p-0.5 rounded-xl min-h-[38px]">
+                  <div className="grid grid-cols-2 gap-0.5 bg-[#F4F7F6] p-0.5 rounded-full h-9">
                     <button
                       type="button"
                       onClick={() => setAccount('wallet')}
-                      className={`rounded-lg text-[11px] font-bold transition-colors ${
-                        account === 'wallet' ? 'bg-[#E0F354] text-[#142219]' : 'text-[#4B5D5C]'
+                      className={`rounded-full text-[11px] font-semibold transition-all ${
+                        account === 'wallet'
+                          ? 'bg-white text-[#142323] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                          : 'text-[#4B5D5C]'
                       }`}
                     >
                       Wallet
@@ -615,8 +623,10 @@ export function TransactionSheet({
                     <button
                       type="button"
                       onClick={() => setAccount('mbank')}
-                      className={`rounded-lg text-[11px] font-bold transition-colors ${
-                        account === 'mbank' ? 'bg-[#005C47] text-white' : 'text-[#4B5D5C]'
+                      className={`rounded-full text-[11px] font-semibold transition-all ${
+                        account === 'mbank'
+                          ? 'bg-white text-[#005C47] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                          : 'text-[#4B5D5C]'
                       }`}
                     >
                       MBank
@@ -625,20 +635,20 @@ export function TransactionSheet({
                 </div>
               </div>
 
-              {/* Tanggal */}
-              <div className="flex items-center gap-2">
+              {/* Tanggal dalam satu grouped inset row */}
+              <div className="rounded-2xl bg-[#F4F7F6] border border-[rgba(17,24,39,0.06)] px-3.5 py-2 flex items-center justify-between gap-3">
                 <label
                   htmlFor="bulk-date-btn"
-                  className="text-[11px] font-semibold text-[#4B5D5C] shrink-0"
+                  className="text-[13px] font-semibold text-[#142323] shrink-0"
                 >
-                  Tanggal:
+                  Tanggal
                 </label>
-                <div className="flex-1 min-w-0">
+                <div className="w-[140px] shrink-0">
                   <CompactDatePicker id="bulk-date-btn" value={date} onChange={setDate} />
                 </div>
               </div>
 
-              {/* Textarea Bulk Input (16px anti-zoom iOS) */}
+              {/* Textarea Bulk Input (radius seragam rounded-2xl, 16px anti-zoom iOS) */}
               <div>
                 <textarea
                   ref={bulkTextareaRef}
@@ -652,71 +662,61 @@ export function TransactionSheet({
                   placeholder={
                     'Nasi goreng 25000 konsumsi wallet\nBensin 50rb transport mbank\nBonus +250rb mbank masuk'
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#DCE5E3] bg-[#F6FAF9] text-[16px] text-[#142323] leading-snug focus:bg-white focus:border-[#008C8D] focus:outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-[#005C47]/15 bg-[#F7FAF9] text-[16px] text-[#142323] placeholder:text-[#8DA09C] leading-snug focus:bg-white focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15 focus:outline-none resize-none transition-colors"
                 />
                 {errorMsg && (
-                  <p className="mt-1 text-[11px] font-medium text-[#C45246]">{errorMsg}</p>
+                  <p className="mt-1 px-1 text-[11px] font-medium text-[#A63B30]">{errorMsg}</p>
                 )}
               </div>
 
-              {/* Bar Chip Referensi Kata Kunci (tap untuk sisipkan) */}
-              <div className="space-y-1">
-                <span className="block text-[10px] font-semibold text-[#4B5D5C]">
-                  Tap untuk menyisipkan kata kunci:
+              {/* Bar Chip Referensi Kata Kunci (pill seragam, ritme spacing konsisten) */}
+              <div className="space-y-1.5">
+                <span className="block px-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#6B7E7B]">
+                  Sisipkan kata kunci
                 </span>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  {BULK_QUICK_CHIPS.map((chip) => {
-                    const catColor = chip.catCode ? getCategoryColor(chip.catCode) : null;
-                    const style = catColor
-                      ? { backgroundColor: catColor.softBg, color: catColor.softText }
-                      : undefined;
-                    const extraClass = catColor
-                      ? ''
-                      : chip.kind === 'dir'
-                        ? 'bg-[#DDF1EB] text-[#005C47]'
-                        : chip.insert === 'wallet'
-                          ? 'bg-[#E0F354]/55 text-[#142219]'
-                          : 'bg-[#005C47]/12 text-[#005C47]';
-
-                    return (
-                      <button
-                        key={chip.label}
-                        type="button"
-                        onClick={() => handleInsertChip(chip.insert)}
-                        style={style}
-                        className={`px-2 py-1 min-h-[28px] rounded-lg text-[10px] font-semibold whitespace-nowrap shrink-0 active:scale-95 transition-transform ${extraClass}`}
-                      >
-                        {chip.label}
-                      </button>
-                    );
-                  })}
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {BULK_QUICK_CHIPS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => handleInsertChip(chip.insert)}
+                      className="px-3 h-8 rounded-full border border-[rgba(17,24,39,0.06)] bg-[#F4F7F6] hover:bg-[#ECFDF3] hover:text-[#005C47] text-[11px] font-semibold text-[#142323] whitespace-nowrap shrink-0 active:scale-95 transition-colors"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Live Preview Per Arah & Total */}
-              <div className="rounded-xl bg-[#F1F6F5] p-2.5 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <span className="font-semibold text-[#142323]">
-                    {bulkPreview.valid.length} valid
+              {/* Status ringkas non-input + daftar preview saat ada baris valid */}
+              <div className="space-y-2">
+                <div className="px-1 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#4B5D5C] tabular-nums">
+                  <span>
+                    <strong className="font-semibold text-[#142323]">
+                      {bulkPreview.valid.length} valid
+                    </strong>
                     {bulkPreview.invalidCount > 0 && (
-                      <span className="text-[#C45246] font-medium">
+                      <span className="text-[#A63B30] font-medium">
                         {' '}· {bulkPreview.invalidCount} dilewati
                       </span>
                     )}
+                    {bulkPreview.valid.length === 0 && bulkPreview.invalidCount === 0 && (
+                      <span className="text-[#6B7E7B]"> · format: nama nominal</span>
+                    )}
                   </span>
-                  <div className="flex items-center gap-2 tabular-nums">
+                  <div className="flex items-center gap-2">
                     {bulkPreview.incomeCount > 0 && (
-                      <span className="font-bold text-[#005C47]">
-                        {bulkPreview.incomeCount} masuk (+{formatIDR(bulkPreview.incomeTotal)})
+                      <span className="font-semibold text-[#005C47]">
+                        +{formatIDR(bulkPreview.incomeTotal)}
                       </span>
                     )}
                     {bulkPreview.expenseCount > 0 && (
-                      <span className="font-bold text-[#C45246]">
-                        {bulkPreview.expenseCount} keluar (-{formatIDR(bulkPreview.expenseTotal)})
+                      <span className="font-semibold text-[#A63B30]">
+                        -{formatIDR(bulkPreview.expenseTotal)}
                       </span>
                     )}
                     {bulkPreview.adjustmentCount > 0 && (
-                      <span className="font-semibold text-[#495D5A]">
+                      <span className="font-medium text-[#4B5D5C]">
                         {bulkPreview.adjustmentCount} selisih
                       </span>
                     )}
@@ -724,7 +724,7 @@ export function TransactionSheet({
                 </div>
 
                 {bulkPreview.valid.length > 0 && (
-                  <div className="max-h-28 overflow-y-auto divide-y divide-[#DCE5E3]">
+                  <div className="max-h-28 overflow-y-auto rounded-2xl bg-[#F7FAF9] border border-[rgba(17,24,39,0.06)] px-3 divide-y divide-[rgba(17,24,39,0.06)]">
                     {bulkPreview.valid.map((item, idx) => {
                       const isInc = item.txType === 'income';
                       const isAdj = item.txType === 'adjustment';
@@ -733,14 +733,14 @@ export function TransactionSheet({
                       return (
                         <div
                           key={`${item.title}-${idx}`}
-                          className="py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                          className="py-2 flex items-center justify-between gap-2 text-[11px]"
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-medium text-[#142323] truncate">
                               {item.title}
                             </span>
                             {isInc ? (
-                              <span className="px-1.5 py-0.5 rounded bg-[#DDF1EB] text-[#005C47] text-[9px] font-semibold shrink-0">
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#005C47] text-[9px] font-semibold shrink-0">
                                 {item.incomeTag ?? 'Masuk'}
                               </span>
                             ) : (
@@ -748,7 +748,7 @@ export function TransactionSheet({
                               cat && (
                                 <span
                                   style={{ backgroundColor: token.softBg, color: token.softText }}
-                                  className="px-1.5 py-0.5 rounded text-[9px] font-semibold shrink-0"
+                                  className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold shrink-0"
                                 >
                                   {cat.shortLabel}
                                 </span>
@@ -764,7 +764,7 @@ export function TransactionSheet({
                                 ? 'text-[#495D5A]'
                                 : isInc
                                   ? 'text-[#005C47]'
-                                  : 'text-[#C45246]'
+                                  : 'text-[#A63B30]'
                             }`}
                           >
                             {isInc ? '+' : isAdj && item.amount >= 0 ? '+' : '-'}
@@ -780,7 +780,7 @@ export function TransactionSheet({
               <button
                 type="submit"
                 disabled={bulkPreview.valid.length === 0}
-                className="w-full min-h-[44px] rounded-2xl text-sm font-semibold btn-matcha-tactile disabled:opacity-50"
+                className="w-full h-11 rounded-full bg-[#005C47] hover:bg-[#004A39] text-white text-sm font-semibold active:scale-[0.98] transition-colors disabled:opacity-50"
               >
                 Simpan Semua ({bulkPreview.valid.length})
               </button>
@@ -798,16 +798,16 @@ export function TransactionSheet({
 
               {/* Pemilih Tipe Transaksi */}
               {type !== 'adjustment' ? (
-                <div className="grid grid-cols-3 gap-1 bg-[#F1F6F5] p-1 rounded-xl">
+                <div className="grid grid-cols-3 gap-1 bg-[#F4F7F6] p-1 rounded-full">
                   {typeOptions.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
                       disabled={effectivelyLocked}
                       onClick={() => setType(opt.value)}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
+                      className={`h-9 rounded-full text-xs font-semibold transition-colors ${
                         type === opt.value
-                          ? 'bg-[#008C8D] text-white'
+                          ? 'bg-[#005C47] text-white'
                           : 'text-[#4B5D5C] hover:text-[#142323]'
                       }`}
                     >
@@ -816,7 +816,7 @@ export function TransactionSheet({
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl bg-[#E6ECEA] px-3 py-2 text-xs font-semibold text-[#1F3330]">
+                <div className="rounded-2xl bg-[#E6ECEA] px-3.5 py-2 text-xs font-semibold text-[#1F3330]">
                   Tipe: Penyesuaian Selisih Kas (Slh) pada Wallet
                 </div>
               )}
@@ -840,7 +840,7 @@ export function TransactionSheet({
                           ? 'Gaji bulanan / Bonus'
                           : 'Contoh: Makan siang'
                     }
-                    className="w-full px-3 py-2 min-h-[42px] rounded-xl border border-[#DCE5E3] bg-[#F6FAF9] text-[16px] text-[#142323] focus:bg-white focus:border-[#008C8D] focus:outline-none disabled:opacity-60"
+                    className="w-full px-3.5 h-10 rounded-full border border-[#005C47]/15 bg-[#F7FAF9] text-[16px] text-[#142323] focus:bg-white focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15 focus:outline-none disabled:opacity-60"
                   />
                 </div>
 
@@ -848,8 +848,11 @@ export function TransactionSheet({
                   <label htmlFor="tx-amount" className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">
                     Harga / Nominal (Rp)
                   </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-[#4B5D5C]">
+                  <div className="h-10 px-3.5 rounded-full border border-[#005C47]/15 bg-[#F7FAF9] flex items-center gap-1.5 transition-colors focus-within:bg-white focus-within:border-[#005C47]/45 focus-within:ring-2 focus-within:ring-[#005C47]/15">
+                    <span
+                      aria-hidden="true"
+                      className="text-xs font-semibold text-[#6B7E7B] select-none shrink-0"
+                    >
                       Rp
                     </span>
                     <input
@@ -861,7 +864,7 @@ export function TransactionSheet({
                       value={amountDraft}
                       onChange={(e) => handleAmountChange(e.target.value)}
                       placeholder="0"
-                      className="w-full pl-9 pr-3 py-2 min-h-[42px] rounded-xl border border-[#DCE5E3] bg-[#F6FAF9] text-[16px] font-bold text-[#142323] tabular-nums focus:bg-white focus:border-[#008C8D] focus:outline-none disabled:opacity-60"
+                      className="w-full min-w-0 bg-transparent text-[16px] font-bold text-[#142323] tabular-nums placeholder:text-[#9AA8A5] focus:outline-none disabled:opacity-60"
                     />
                   </div>
                   {errorMsg && <p className="mt-1 text-[11px] font-medium text-[#C45246]">{errorMsg}</p>}
@@ -885,14 +888,14 @@ export function TransactionSheet({
                 {(type === 'expense' || type === 'income') && (
                   <div>
                     <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">Akun</span>
-                    <div className="grid grid-cols-2 gap-1 bg-[#F1F6F5] p-0.5 rounded-xl min-h-[40px]">
+                    <div className="grid grid-cols-2 gap-0.5 bg-[#F4F7F6] p-0.5 rounded-full h-10">
                       <button
                         type="button"
                         disabled={effectivelyLocked}
                         onClick={() => setAccount('wallet')}
-                        className={`rounded-lg text-[11px] font-bold transition-colors ${
+                        className={`rounded-full text-[11px] font-semibold transition-all ${
                           account === 'wallet'
-                            ? 'bg-[#E0F354] text-[#142219]'
+                            ? 'bg-white text-[#142323] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
                             : 'text-[#4B5D5C]'
                         }`}
                       >
@@ -902,9 +905,9 @@ export function TransactionSheet({
                         type="button"
                         disabled={effectivelyLocked}
                         onClick={() => setAccount('mbank')}
-                        className={`rounded-lg text-[11px] font-bold transition-colors ${
+                        className={`rounded-full text-[11px] font-semibold transition-all ${
                           account === 'mbank'
-                            ? 'bg-[#005C47] text-white'
+                            ? 'bg-white text-[#005C47] shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
                             : 'text-[#4B5D5C]'
                         }`}
                       >
@@ -915,7 +918,7 @@ export function TransactionSheet({
                 )}
 
                 {type === 'withdrawal' && (
-                  <div className="rounded-xl bg-[#F1F6F5] px-2.5 py-2 min-h-[40px] flex items-center text-[11px] text-[#4B5D5C]">
+                  <div className="rounded-full bg-[#F4F7F6] px-3.5 h-10 flex items-center text-[11px] font-medium text-[#4B5D5C]">
                     <span>MBank → Wallet</span>
                   </div>
                 )}
@@ -924,7 +927,7 @@ export function TransactionSheet({
               {/* Kategori Pengeluaran */}
               {type === 'expense' && (
                 <div>
-                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">Kategori</span>
+                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1.5">Kategori</span>
                   <div className="grid grid-cols-2 gap-1.5">
                     {USER_EXPENSE_CATEGORIES.map((cat) => {
                       const active = category === cat.code;
@@ -941,7 +944,7 @@ export function TransactionSheet({
                               ? { backgroundColor: token.solidBg, color: token.solidText }
                               : { backgroundColor: token.softBg, color: token.softText }
                           }
-                          className="flex items-center gap-2 px-2.5 py-1.5 min-h-[36px] rounded-xl text-left text-[11px] font-semibold transition-transform active:scale-95 disabled:opacity-60"
+                          className="flex items-center gap-2 px-3 h-9 rounded-full text-left text-[11px] font-semibold transition-transform active:scale-95 disabled:opacity-60"
                         >
                           <CategoryIcon type="expense" category={cat.code} className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{cat.shortLabel}</span>
@@ -955,7 +958,7 @@ export function TransactionSheet({
               {/* Tag Pemasukan */}
               {type === 'income' && (
                 <div>
-                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1">Tag Pemasukan</span>
+                  <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1.5">Tag Pemasukan</span>
                   <div className="grid grid-cols-2 gap-1.5">
                     {(['Gaji', 'Lainnya'] as IncomeTag[]).map((tag) => (
                       <button
@@ -963,10 +966,10 @@ export function TransactionSheet({
                         type="button"
                         disabled={effectivelyLocked}
                         onClick={() => setIncomeTag(tag)}
-                        className={`min-h-[38px] rounded-xl text-xs font-semibold transition-colors ${
+                        className={`h-9 rounded-full text-xs font-semibold transition-colors ${
                           incomeTag === tag
-                            ? 'bg-[#008C8D] text-white'
-                            : 'bg-[#F1F6F5] text-[#4B5D5C]'
+                            ? 'bg-[#005C47] text-white'
+                            : 'bg-[#F4F7F6] text-[#4B5D5C]'
                         }`}
                       >
                         {tag}
@@ -986,7 +989,7 @@ export function TransactionSheet({
                       onDelete(editingTx.id);
                       onClose();
                     }}
-                    className="min-h-[44px] px-3.5 rounded-2xl bg-[#FCEFEB] text-[#A63B30] text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    className="h-11 px-4 rounded-full bg-[#FCEFEB] text-[#A63B30] text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     aria-label="Hapus transaksi"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -996,7 +999,7 @@ export function TransactionSheet({
                 <button
                   type="submit"
                   disabled={effectivelyLocked}
-                  className="flex-1 min-h-[44px] rounded-2xl text-sm font-semibold btn-matcha-tactile disabled:opacity-50"
+                  className="flex-1 h-11 rounded-full bg-[#005C47] hover:bg-[#004A39] text-white text-sm font-semibold active:scale-[0.98] transition-colors disabled:opacity-50"
                 >
                   Simpan Transaksi
                 </button>
