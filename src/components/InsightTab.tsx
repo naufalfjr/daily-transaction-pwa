@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -96,6 +96,12 @@ function formatCompact(value: number): string {
   return `${sign}${abs}`;
 }
 
+const SOFT_CARD_CLASS =
+  'bg-[var(--surface-card)] rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.06)]';
+
+const SOFT_TILE_CLASS =
+  'bg-[var(--surface-card)] rounded-[20px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_18px_-10px_rgba(15,23,42,0.06)]';
+
 function getBudgetStatus(
   spent: number,
   budget: number,
@@ -103,27 +109,27 @@ function getBudgetStatus(
 ): {
   label: string;
   barColor: string;
-  badgeClass: string;
+  textClass: string;
 } {
   const pct = budget > 0 ? (spent / budget) * 100 : 0;
   if (pct > 100) {
     return {
       label: 'Lewat',
       barColor: '#C45246',
-      badgeClass: 'bg-[#FCEFEB] text-[#A63B30]',
+      textClass: 'text-[#A63B30]',
     };
   }
   if (pct >= warningPct) {
     return {
       label: 'Mendekati',
       barColor: '#D97400',
-      badgeClass: 'bg-[#F6E6D2] text-[#7A3F06]',
+      textClass: 'text-[#9A4D06]',
     };
   }
   return {
     label: 'Aman',
     barColor: '#005C47',
-    badgeClass: 'bg-[#DDF1EB] text-[#005C47]',
+    textClass: 'text-[#005C47]',
   };
 }
 
@@ -156,6 +162,8 @@ export default function InsightTab({ state }: InsightTabProps) {
 
   const barRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const hasInitializedScrollRef = useRef<boolean>(false);
+  const prevFocusMonthRef = useRef<string | null>(null);
   const dragStateRef = useRef({
     active: false,
     moved: false,
@@ -192,11 +200,26 @@ export default function InsightTab({ state }: InsightTabProps) {
     dragStateRef.current.active = false;
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const container = carouselRef.current;
     const activeEl = barRefs.current[focusMonth];
-    if (activeEl) {
-      activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (!container || !activeEl) return;
+
+    const targetLeft =
+      activeEl.offsetLeft - (container.clientWidth - activeEl.offsetWidth) / 2;
+    const clampedLeft = Math.max(0, targetLeft);
+
+    if (!hasInitializedScrollRef.current) {
+      // Posisi awal langsung ke focusMonth tanpa animasi slide dari kiri
+      hasInitializedScrollRef.current = true;
+      prevFocusMonthRef.current = focusMonth;
+      container.scrollLeft = clampedLeft;
+      return;
     }
+
+    if (prevFocusMonthRef.current === focusMonth) return;
+    prevFocusMonthRef.current = focusMonth;
+    container.scrollTo({ left: clampedLeft, behavior: 'smooth' });
   }, [focusMonth]);
 
   const data = useMemo(
@@ -363,15 +386,17 @@ export default function InsightTab({ state }: InsightTabProps) {
   return (
     <div className="space-y-3.5 pb-6">
       {/* Header Dashboard (bersih tanpa tombol Sample) */}
-      <header className="pt-1">
-        <h1 className="text-lg font-bold text-[var(--ink-primary)] truncate">Insight</h1>
+      <header className="pt-0.5 px-0.5">
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-[var(--ink-primary)] truncate">
+          Insight
+        </h1>
         <p className="text-[11px] text-[var(--ink-muted)] truncate">{data.periodLabel}</p>
       </header>
 
-      {/* 1. Hero Bento: Arus Bersih + Kontrol Geser Bulan (< / >) + Bar Interaktif */}
+      {/* 1. Hero Bento: Arus Bersih + Carousel Geser Bulan */}
       <section
         aria-label="Hero tren arus kas multi-bulan"
-        className="bg-[#005C47] text-white rounded-3xl p-4 space-y-3"
+        className="bg-[#005C47] text-white rounded-[24px] p-4 space-y-3 shadow-[0_1px_2px_rgba(0,92,71,0.12),0_10px_24px_-14px_rgba(0,92,71,0.45)]"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -399,7 +424,9 @@ export default function InsightTab({ state }: InsightTabProps) {
           onMouseMove={handleCarouselMouseMove}
           onMouseUp={handleCarouselMouseEnd}
           onMouseLeave={handleCarouselMouseEnd}
-          className="no-scrollbar flex items-end gap-2 pt-1 pb-1.5 overflow-x-auto snap-x snap-mandatory touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
+          onDragStart={(e) => e.preventDefault()}
+          className="no-scrollbar flex items-end gap-2 pt-1 pb-1 overflow-x-auto snap-x snap-mandatory scroll-px-2 touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
+          style={{ WebkitOverflowScrolling: 'touch' }}
           role="listbox"
           aria-label="Pilih bulan fokus pada grafik arus kas"
         >
@@ -451,20 +478,20 @@ export default function InsightTab({ state }: InsightTabProps) {
       </section>
 
       {isEmptyFocusMonth ? (
-        <section className="bg-[var(--surface-card)] rounded-3xl p-6 text-center space-y-2.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#008C8D]/12 text-[#008C8D] inline-flex items-center justify-center mx-auto">
+        <section className={`${SOFT_CARD_CLASS} p-6 text-center space-y-2.5`}>
+          <div className="w-10 h-10 rounded-xl bg-[#008C8D]/10 text-[#008C8D] inline-flex items-center justify-center mx-auto">
             <Database className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="text-sm font-bold text-[var(--ink-primary)]">
             Belum ada transaksi di {focusLabel}
           </h2>
           <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-            Geser bulan menggunakan tombol <strong>&lt; / &gt;</strong> pada grafik di atas, atau catat transaksi di tab <strong>Harian</strong>.
+            Geser grafik di atas atau tap bulan untuk memilih periode lain, atau catat transaksi di tab <strong>Harian</strong>.
           </p>
           <button
             type="button"
             onClick={() => setFocusMonth(getDefaultInsightFocusMonth(state))}
-            className="mt-1 px-4 min-h-[38px] rounded-xl bg-[var(--bg-app)] text-xs font-semibold text-[#008C8D]"
+            className="mt-1 px-4 h-9 rounded-full bg-[#ECFDF3] text-xs font-semibold text-[#005C47]"
           >
             Ke Bulan Terbaru
           </button>
@@ -476,17 +503,17 @@ export default function InsightTab({ state }: InsightTabProps) {
             aria-label={`Ringkasan arus kas ${focusLabel}`}
             className="grid grid-cols-2 gap-2.5"
           >
-            <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
-              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Pemasukan · {focusLabel}
+            <div className={`${SOFT_TILE_CLASS} p-3.5 min-w-0`}>
+              <p className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
+                Pemasukan
               </p>
               <p className="mt-1 text-base font-bold text-[#005C47] tabular-nums break-words">
                 {idr.format(latestFlow.income)}
               </p>
             </div>
-            <div className="bg-[var(--surface-card)] rounded-2xl p-3.5 min-w-0">
-              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Pengeluaran · {focusLabel}
+            <div className={`${SOFT_TILE_CLASS} p-3.5 min-w-0`}>
+              <p className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
+                Pengeluaran
               </p>
               <p className="mt-1 text-base font-bold text-[#C45246] tabular-nums break-words">
                 {idr.format(latestFlow.expense)}
@@ -498,14 +525,14 @@ export default function InsightTab({ state }: InsightTabProps) {
           {data.advanced.slhCount > 0 && (
             <section
               aria-label={`Ringkasan koreksi saldo ${focusLabel}`}
-              className="bg-[#E6ECEA] rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#1F3330]"
+              className="bg-[#E6ECEA] rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#1F3330]"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="px-1.5 py-0.5 rounded bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
                   Koreksi
                 </span>
-                <span className="font-medium truncate">
-                  Koreksi saldo ({data.advanced.slhCount} item, di luar Total keluar)
+                <span className="text-[11px] font-medium truncate">
+                  {data.advanced.slhCount} item · di luar Total keluar
                 </span>
               </div>
               <span className="font-semibold text-[#495D5A] tabular-nums shrink-0">
@@ -519,7 +546,7 @@ export default function InsightTab({ state }: InsightTabProps) {
           {/* 3. Pengeluaran per Kategori (Donut / Ring Chart SVG ringan + legenda) */}
           <section
             aria-label={`Pengeluaran per kategori ${focusLabel}`}
-            className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3"
+            className={`${SOFT_CARD_CLASS} p-4 space-y-3`}
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[var(--ink-primary)]">
@@ -627,7 +654,7 @@ export default function InsightTab({ state }: InsightTabProps) {
           {/* 4. Pola Hari: Weekday vs Weekend (tanpa bar panjang di bawah) */}
           <section
             aria-label="Pola hari weekday vs weekend"
-            className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-2.5"
+            className={`${SOFT_CARD_CLASS} p-4 space-y-2.5`}
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[var(--ink-primary)]">Pola Hari</h2>
@@ -636,18 +663,18 @@ export default function InsightTab({ state }: InsightTabProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 tabular-nums">
-              <div className="rounded-2xl bg-[var(--bg-app)] p-3 min-w-0">
+            <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+              <div className="rounded-2xl bg-[#F4F7F6] p-3 min-w-0">
                 <p className="text-[10px] font-semibold text-[var(--ink-muted)]">
-                  Weekday ({weekdayPct}%)
+                  Weekday · {weekdayPct}%
                 </p>
                 <p className="mt-0.5 text-sm font-bold text-[var(--ink-primary)] truncate">
                   {idr.format(data.dayPattern.weekdayAvg)}/hr
                 </p>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-app)] p-3 min-w-0 text-right">
+              <div className="rounded-2xl bg-[#F4F7F6] p-3 min-w-0 text-right">
                 <p className="text-[10px] font-semibold text-[var(--ink-muted)]">
-                  Weekend ({weekendPct}%)
+                  Weekend · {weekendPct}%
                 </p>
                 <p className="mt-0.5 text-sm font-bold text-[#C45246] truncate">
                   {idr.format(data.dayPattern.weekendAvg)}/hr
@@ -656,13 +683,13 @@ export default function InsightTab({ state }: InsightTabProps) {
             </div>
           </section>
 
-          {/* 3. Top Merchant */}
+          {/* 5. Top Merchant */}
           <section
             aria-label="Top merchant"
-            className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3"
+            className={`${SOFT_CARD_CLASS} p-4 space-y-3`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-bold text-[var(--ink-primary)]">Top Merchant</h2>
                 <p className="text-[11px] text-[var(--ink-muted)]">{focusLabel}</p>
               </div>
@@ -670,7 +697,7 @@ export default function InsightTab({ state }: InsightTabProps) {
                 <button
                   type="button"
                   onClick={() => setShowAllMerchants((prev) => !prev)}
-                  className="px-2.5 min-h-[30px] rounded-xl bg-[var(--bg-app)] text-[11px] font-semibold text-[#008C8D] whitespace-nowrap shrink-0"
+                  className="px-3 h-7 rounded-full bg-[#F4F7F6] text-[11px] font-semibold text-[#005C47] whitespace-nowrap shrink-0"
                 >
                   {showAllMerchants ? 'Ringkas' : 'Lihat semua'}
                 </button>
@@ -721,28 +748,28 @@ export default function InsightTab({ state }: InsightTabProps) {
             )}
           </section>
 
-          {/* 4. Grid Budget Kategori (2 kolom) + Atur Target & Threshold */}
+          {/* 6. Grid Budget Kategori (2 kolom) + Atur Target & Threshold */}
           <section
             aria-label="Budget kategori"
-            className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3"
+            className={`${SOFT_CARD_CLASS} p-4 space-y-3`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-                  Budget Kategori · {focusLabel}
+                <h2 className="text-sm font-bold text-[var(--ink-primary)] truncate">
+                  Budget Kategori
                 </h2>
-                <p className="text-[10px] text-[var(--ink-muted)]">
-                  Aman &lt;{budgetPrefs.warningPct}% · Mendekati {budgetPrefs.warningPct}–100% · Lewat &gt;100%
+                <p className="text-[11px] text-[var(--ink-muted)] tabular-nums truncate">
+                  {focusLabel} · batas warning {budgetPrefs.warningPct}%
                 </p>
               </div>
               <button
                 type="button"
                 aria-expanded={budgetEditorOpen}
                 onClick={handleToggleBudgetEditor}
-                className={`inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   budgetEditorOpen
-                    ? 'bg-[#008C8D] text-white'
-                    : 'bg-[var(--bg-app)] text-[var(--ink-primary)]'
+                    ? 'bg-[#005C47] text-white'
+                    : 'bg-[#F4F7F6] text-[#142323] hover:bg-[#ECFDF3] hover:text-[#005C47]'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
@@ -753,7 +780,7 @@ export default function InsightTab({ state }: InsightTabProps) {
             {budgetEditorOpen && (
               <form
                 onSubmit={handleSaveAllBudgets}
-                className="rounded-2xl bg-[var(--bg-app)] p-3 space-y-2.5"
+                className="rounded-2xl bg-[#F4F7F6] p-3 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -775,7 +802,7 @@ export default function InsightTab({ state }: InsightTabProps) {
                       }}
                       onBlur={handleWarningBlur}
                       placeholder="80"
-                      className="w-16 px-2.5 py-1.5 rounded-xl bg-white text-[16px] font-bold text-center text-[var(--ink-primary)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#008C8D]/40"
+                      className="w-16 h-8 px-2.5 rounded-full bg-white border border-[#005C47]/15 text-[16px] font-bold text-center text-[var(--ink-primary)] tabular-nums focus:outline-none focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15"
                     />
                     <span className="text-xs font-semibold text-[var(--ink-muted)]">%</span>
                   </div>
@@ -807,7 +834,7 @@ export default function InsightTab({ state }: InsightTabProps) {
                             if (budgetSavedNotice) setBudgetSavedNotice('');
                           }}
                           onBlur={() => handleTargetBlur(item.code)}
-                          className="w-32 px-2.5 py-1.5 rounded-xl bg-white text-[16px] font-semibold text-right text-[var(--ink-primary)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#008C8D]/40"
+                          className="w-32 h-8 px-3 rounded-full bg-white border border-[#005C47]/15 text-[16px] font-semibold text-right text-[var(--ink-primary)] tabular-nums focus:outline-none focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15"
                         />
                       </div>
                     );
@@ -824,13 +851,13 @@ export default function InsightTab({ state }: InsightTabProps) {
                   <button
                     type="button"
                     onClick={handleResetBudgets}
-                    className="px-3 min-h-[38px] rounded-xl bg-white text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] shrink-0"
+                    className="px-3.5 h-9 rounded-full bg-white border border-[rgba(17,24,39,0.08)] text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] shrink-0"
                   >
                     Default
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 min-h-[38px] rounded-xl bg-[#008C8D] text-white text-xs font-semibold hover:brightness-95 active:scale-95 transition-transform"
+                    className="flex-1 h-9 rounded-full bg-[#005C47] text-white text-xs font-semibold hover:bg-[#004A39] active:scale-[0.98] transition-colors"
                   >
                     Simpan Target
                   </button>
@@ -838,7 +865,7 @@ export default function InsightTab({ state }: InsightTabProps) {
               </form>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {data.softBudgets.map((item) => {
                 const meta = getCategoryMeta(item.code);
                 const targetVal = budgetPrefs.targets[item.code] ?? item.budget;
@@ -849,16 +876,16 @@ export default function InsightTab({ state }: InsightTabProps) {
                 return (
                   <div
                     key={item.code}
-                    className="rounded-2xl bg-[var(--bg-app)] p-2.5 space-y-1.5 min-w-0"
+                    className="rounded-2xl bg-[#F4F7F6] p-3 space-y-2 min-w-0"
                   >
-                    <div className="flex items-center justify-between gap-1 text-[11px]">
-                      <span className="font-semibold text-[var(--ink-primary)] truncate">
+                    <div className="flex items-baseline justify-between gap-1.5 min-w-0">
+                      <span className="text-[12px] font-semibold text-[#142323] truncate">
                         {meta.shortLabel}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold tabular-nums shrink-0 whitespace-nowrap ${status.badgeClass}`}
+                        className={`text-[11px] font-bold tabular-nums shrink-0 ${status.textClass}`}
                       >
-                        {status.label} {realPct}%
+                        {realPct}%
                       </span>
                     </div>
                     <div className="relative h-1.5 rounded-full bg-white overflow-hidden">
@@ -869,22 +896,26 @@ export default function InsightTab({ state }: InsightTabProps) {
                       {/* Penanda visual batas warning (skala 0–100%) */}
                       <span
                         aria-hidden="true"
-                        className="absolute top-0 bottom-0 w-px bg-[#142323]/45"
+                        className="absolute top-0 bottom-0 w-px bg-[#142323]/40"
                         style={{ left: `${budgetPrefs.warningPct}%` }}
                       />
                     </div>
-                    <p className="text-[10px] text-[var(--ink-muted)] tabular-nums truncate">
-                      {formatCompact(item.spent)} / {formatCompact(targetVal)} · warn{' '}
-                      {budgetPrefs.warningPct}%
-                    </p>
+                    <div className="flex items-center justify-between gap-1 text-[10px] min-w-0">
+                      <span className="text-[#4B5D5C] font-medium tabular-nums truncate">
+                        {formatCompact(item.spent)} / {formatCompact(targetVal)}
+                      </span>
+                      <span className={`font-semibold shrink-0 ${status.textClass}`}>
+                        {status.label}
+                      </span>
+                    </div>
                   </div>
                 );
               })}
             </div>
           </section>
 
-          {/* 5. Mode Lanjutan (collapsible) */}
-          <section className="bg-[#E6ECEA] rounded-3xl overflow-hidden">
+          {/* 7. Mode Lanjutan (collapsible) */}
+          <section className="bg-[#E6ECEA] rounded-[24px] overflow-hidden">
             <button
               type="button"
               aria-expanded={advancedOpen}

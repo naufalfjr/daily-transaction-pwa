@@ -374,30 +374,30 @@ export function ArchiveFeedView({
   const hasFilter = selectedCategory !== null || accountFilter !== 'all';
 
   return (
-    <div className="space-y-5">
-      {/* 1. Strip Ringkasan Bulan (terbuka & tipografis, flat-tactile border) */}
+    <div className="space-y-4">
+      {/* 1. Strip Ringkasan Bulan (grouped inset iOS / soft-polished) */}
       <section
         aria-label={`Ringkasan arsip ${formatMonthLabel(selectedMonth)}`}
-        className="pt-1 pb-3 border-b border-[#D8D0BC] flex flex-wrap items-center justify-between gap-2 text-xs"
+        className="pb-3 border-b border-[rgba(17,24,39,0.08)] flex flex-wrap items-center justify-between gap-2 text-xs"
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 tabular-nums min-w-0">
           <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)]">Masuk</p>
-            <p className="text-xs font-bold text-[var(--accent)]">
+            <p className="text-[11px] text-[#4B5D5C]">Masuk</p>
+            <p className="text-xs font-bold text-[#005C47]">
               +{formatCompactIDR(ledger.totalIncome)}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)]">Keluar</p>
+            <p className="text-[11px] text-[#4B5D5C]">Keluar</p>
             <p className="text-xs font-bold text-[var(--danger)]">
               -{formatCompactIDR(ledger.totalExpense)}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)]">Arus bersih</p>
+            <p className="text-[11px] text-[#4B5D5C]">Arus bersih</p>
             <p
               className={`text-xs font-bold ${
-                netFlow >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                netFlow >= 0 ? 'text-[#005C47]' : 'text-[var(--danger)]'
               }`}
             >
               {netFlow > 0 ? `+${formatCompactIDR(netFlow)}` : formatCompactIDR(netFlow)}
@@ -408,7 +408,7 @@ export function ArchiveFeedView({
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-              allMonthLocked ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
+              allMonthLocked ? 'text-[#005C47]' : 'text-[#4B5D5C]'
             }`}
           >
             {allMonthLocked ? (
@@ -426,12 +426,12 @@ export function ArchiveFeedView({
           <button
             type="button"
             onClick={onOpenCheckpoint}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
               hasAnyCheckpoint
-                ? 'bg-[#C96A2B] text-white'
-                : 'bg-[var(--surface-card)] text-[var(--ink-primary)] hover:text-[var(--accent)]'
+                ? 'bg-[#005C47] text-white'
+                : 'bg-white border border-[rgba(17,24,39,0.08)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-[#142323] hover:text-[#005C47]'
             }`}
-            aria-label="Atur checkpoint saldo bulan ini di tab Rekap"
+            aria-label="Atur checkpoint saldo bulan ini di tab Sistem"
           >
             <SlidersHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>Checkpoint</span>
@@ -439,15 +439,15 @@ export function ArchiveFeedView({
         </div>
       </section>
 
-      {/* 2. Ringkasan Kategori Interaktif (flat color-block tanpa border & shadow) */}
+      {/* 2. Ringkasan Kategori Interaktif (soft-polished card) */}
       <section
         aria-label="Proporsi pengeluaran per kategori"
-        className="bg-[var(--surface-card)] rounded-3xl p-4 space-y-3.5"
+        className="bg-white rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.06)] p-4 space-y-3"
       >
         <div className="flex items-baseline justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[var(--ink-primary)]">Ringkasan Kategori</h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
+            <h2 className="text-sm font-bold text-[#142323]">Ringkasan Kategori</h2>
+            <p className="text-[11px] text-[#4B5D5C] mt-0.5 tabular-nums">
               {selectedCategory
                 ? `Filter ${getCategoryMeta(selectedCategory).label} aktif`
                 : `Total keluar ${formatIDR(categoryPulse.grandTotal)}`}
@@ -457,7 +457,7 @@ export function ArchiveFeedView({
             <button
               type="button"
               onClick={() => setSelectedCategory(null)}
-              className="inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-lg bg-[var(--accent)] text-[11px] font-semibold text-white"
+              className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-[#005C47] text-[11px] font-semibold text-white"
             >
               <X className="w-3 h-3" aria-hidden="true" />
               <span>Reset</span>
@@ -467,7 +467,7 @@ export function ArchiveFeedView({
 
         {/* Segmented Bar Tebal h-3 */}
         <div
-          className="h-3 w-full rounded-full bg-[#ECE6D6] overflow-hidden flex gap-0.5 p-0.5"
+          className="h-3 w-full rounded-full bg-[#ECF1F0] overflow-hidden flex gap-0.5 p-0.5"
           role="presentation"
         >
           {categoryPulse.grandTotal > 0 ? (
@@ -487,7 +487,7 @@ export function ArchiveFeedView({
                     }}
                     className={`h-full rounded-sm transition-all ${
                       isActive
-                        ? 'ring-2 ring-[#182221] opacity-100'
+                        ? 'ring-2 ring-[#142323] opacity-100'
                         : isDimmed
                           ? 'opacity-25'
                           : 'opacity-100'
@@ -498,7 +498,7 @@ export function ArchiveFeedView({
                 );
               })
           ) : (
-            <div className="w-full h-full rounded-full bg-[#D8D0BC]" />
+            <div className="w-full h-full rounded-full bg-[#DCE5E3]" />
           )}
         </div>
 
@@ -555,7 +555,7 @@ export function ArchiveFeedView({
           <div
             role="group"
             aria-label="Filter akun"
-            className="inline-flex items-center bg-[var(--surface-card)] rounded-2xl p-0.5 shrink-0"
+            className="inline-flex items-center bg-white border border-[#005C47]/10 shadow-[0_1px_2px_rgba(12,34,32,0.05)] rounded-full p-0.5 shrink-0"
           >
             {(
               [
@@ -569,10 +569,10 @@ export function ArchiveFeedView({
                 type="button"
                 aria-pressed={accountFilter === opt.id}
                 onClick={() => setAccountFilter(opt.id)}
-                className={`px-2.5 min-h-[30px] rounded-xl text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                className={`px-2.5 h-7 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   accountFilter === opt.id
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    ? 'bg-[#005C47] text-white'
+                    : 'text-[#4B5D5C] hover:text-[#142323]'
                 }`}
               >
                 {opt.label}
@@ -584,7 +584,7 @@ export function ArchiveFeedView({
             <button
               type="button"
               onClick={handleFocusBiggestDay}
-              className="inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-2xl bg-[var(--danger)] text-[11px] font-semibold text-white whitespace-nowrap shrink-0 active:scale-95 transition-transform"
+              className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-[var(--danger)] text-[11px] font-semibold text-white whitespace-nowrap shrink-0 active:scale-95 transition-transform"
             >
               <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>
@@ -599,9 +599,9 @@ export function ArchiveFeedView({
         </div>
 
         {hasFilter && (
-          <div className="flex items-center justify-between px-1 text-xs text-[var(--ink-muted)] tabular-nums">
+          <div className="flex items-center justify-between px-1 text-xs text-[#4B5D5C] tabular-nums">
             <span>
-              Menampilkan <strong className="text-[var(--ink-primary)]">{filteredTotals.count} tx</strong>
+              Menampilkan <strong className="text-[#142323]">{filteredTotals.count} tx</strong>
               {filteredTotals.expense > 0 && ` · Keluar -${formatIDR(filteredTotals.expense)}`}
             </span>
             <button
@@ -610,7 +610,7 @@ export function ArchiveFeedView({
                 setSelectedCategory(null);
                 setAccountFilter('all');
               }}
-              className="font-semibold text-[var(--accent)] hover:underline"
+              className="font-semibold text-[#005C47] hover:underline"
             >
               Reset filter
             </button>
@@ -618,13 +618,13 @@ export function ArchiveFeedView({
         )}
       </div>
 
-      {/* 4. Riwayat Mingguan (W1–W5) terbuka di atas canvas, hairline divider di dalam minggu */}
+      {/* 4. Riwayat Mingguan (W1–W5) grouped inset iOS */}
       {weekGroups.length === 0 ? (
-        <div className="bg-[var(--surface-card)] border border-[#E6E0CE] rounded-2xl p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--ink-primary)]">
+        <div className="bg-white border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] rounded-[24px] p-6 text-center">
+          <p className="text-sm font-semibold text-[#142323]">
             Tidak ada transaksi yang cocok dengan filter
           </p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          <p className="mt-1 text-xs text-[#4B5D5C]">
             Ubah pilihan kategori atau akun untuk melihat riwayat bulan ini.
           </p>
           {hasFilter && (
@@ -634,44 +634,44 @@ export function ArchiveFeedView({
                 setSelectedCategory(null);
                 setAccountFilter('all');
               }}
-              className="mt-3 px-4 min-h-[38px] rounded-xl border border-[#E6E0CE] bg-[#FAF6EB] text-xs font-semibold text-[var(--accent)]"
+              className="mt-3 px-4 h-9 rounded-full bg-[#ECFDF3] text-xs font-semibold text-[#005C47]"
             >
               Tampilkan Semua
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {weekGroups.map((week) => {
             const weekCollapsed = Boolean(collapsedWeeks[week.id]);
             return (
               <section key={week.id} className="space-y-1.5">
-                {/* Header minggu langsung di atas canvas #F6F3E7 agar ritme lega */}
+                {/* Header minggu langsung di atas canvas agar ritme lega */}
                 <button
                   type="button"
                   onClick={() => toggleWeek(week.id)}
                   aria-expanded={!weekCollapsed}
-                  className="w-full px-1 py-1 flex items-center justify-between gap-2 text-left group"
+                  className="w-full px-1.5 py-0.5 flex items-center justify-between gap-2 text-left group"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     {weekCollapsed ? (
                       <ChevronRight
-                        className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+                        className="w-3.5 h-3.5 text-[#6B7E7B] shrink-0"
                         aria-hidden="true"
                       />
                     ) : (
                       <ChevronDown
-                        className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+                        className="w-3.5 h-3.5 text-[#6B7E7B] shrink-0"
                         aria-hidden="true"
                       />
                     )}
-                    <span className="text-xs font-semibold text-[var(--accent)] shrink-0">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#005C47] shrink-0">
                       {week.label}
                     </span>
-                    <span className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                    <span className="text-xs font-semibold text-[#142323] truncate">
                       {week.rangeLabel}
                     </span>
-                    <span className="text-xs text-[var(--ink-muted)] shrink-0">
+                    <span className="text-[11px] text-[#4B5D5C] shrink-0">
                       · {week.txCount} tx
                     </span>
                   </div>
@@ -680,9 +680,9 @@ export function ArchiveFeedView({
                   </span>
                 </button>
 
-                {/* Satu permukaan flat #FFFDF7 per minggu dengan hairline divider */}
+                {/* Satu permukaan white inset card per minggu dengan hairline divider */}
                 {!weekCollapsed && (
-                  <div className="bg-[var(--surface-card)] rounded-3xl divide-y divide-[#ECE6D6] overflow-hidden">
+                  <div className="bg-white rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.06)] divide-y divide-[rgba(17,24,39,0.06)] overflow-hidden">
                     {week.days.map((day) => {
                       const isExpanded = Boolean(expandedDates[day.date]);
                       const expenseLabel =
@@ -695,7 +695,7 @@ export function ArchiveFeedView({
                             dayRefs.current[day.date] = el;
                           }}
                         >
-                          <div className="flex items-center justify-between pl-3.5 pr-2 py-1.5 hover:bg-[#FCF9F2] transition-colors">
+                          <div className="flex items-center justify-between pl-3.5 pr-2 py-1.5 hover:bg-[#F7FAF9] transition-colors">
                             <button
                               type="button"
                               onClick={() => toggleDate(day.date)}
@@ -704,19 +704,19 @@ export function ArchiveFeedView({
                             >
                               {isExpanded ? (
                                 <ChevronDown
-                                  className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0"
+                                  className="w-3.5 h-3.5 text-[#6B7E7B] shrink-0"
                                   aria-hidden="true"
                                 />
                               ) : (
                                 <ChevronRight
-                                  className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0"
+                                  className="w-3.5 h-3.5 text-[#8DA09C] shrink-0"
                                   aria-hidden="true"
                                 />
                               )}
-                              <span className="text-[13px] font-medium text-[var(--ink-primary)] shrink-0">
+                              <span className="text-[13px] font-semibold text-[#142323] shrink-0">
                                 {formatShortDayHeader(day.date)}
                               </span>
-                              <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+                              <span className="text-[11px] text-[#4B5D5C] shrink-0">
                                 {day.items.length} tx
                               </span>
                               <span className="text-[13px] font-semibold text-[var(--danger)] tabular-nums shrink-0 ml-auto pr-1">
@@ -727,7 +727,7 @@ export function ArchiveFeedView({
                             <button
                               type="button"
                               onClick={() => onToggleDateLock(day.date, !day.allLocked)}
-                              className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[#F6F3E7]"
+                              className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full text-[#6B7E7B] hover:bg-[#ECFDF3]"
                               aria-label={
                                 day.allLocked
                                   ? `Buka kunci semua transaksi tanggal ${day.date}`
@@ -735,15 +735,15 @@ export function ArchiveFeedView({
                               }
                             >
                               {day.allLocked ? (
-                                <Lock className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                                <Lock className="w-3.5 h-3.5 text-[#005C47]" aria-hidden="true" />
                               ) : (
-                                <Unlock className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                                <Unlock className="w-3.5 h-3.5 text-[#6B7E7B]" aria-hidden="true" />
                               )}
                             </button>
                           </div>
 
                           {isExpanded && (
-                            <div className="bg-[#FCF9F2] border-t border-[#ECE6D6] divide-y divide-[#ECE6D6]">
+                            <div className="bg-[#F7FAF9] border-t border-[rgba(17,24,39,0.06)] divide-y divide-[rgba(17,24,39,0.06)]">
                               {day.items.map((tx) => {
                                 const amt = getTxAmountDisplay(tx);
                                 const isCorrection =
@@ -776,7 +776,7 @@ export function ArchiveFeedView({
                                               }
                                             : undefined
                                         }
-                                        className={`w-8 h-8 rounded-xl shrink-0 inline-flex items-center justify-center ${
+                                        className={`w-8 h-8 rounded-lg shrink-0 inline-flex items-center justify-center ${
                                           catColor
                                             ? ''
                                             : tx.type === 'income'
@@ -792,11 +792,11 @@ export function ArchiveFeedView({
                                       </span>
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 min-w-0">
-                                          <p className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                                          <p className="text-[13px] font-semibold text-[#142323] leading-tight truncate">
                                             {tx.title}
                                           </p>
                                           {isCorrection && (
-                                            <span className="px-1.5 py-0.5 rounded bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
+                                            <span className="px-1.5 py-0.5 rounded-full bg-[#CFD9D6] text-[10px] font-semibold text-[#1F3330] shrink-0">
                                               Koreksi
                                             </span>
                                           )}
@@ -816,19 +816,19 @@ export function ArchiveFeedView({
                                           ? onToggleTxLock(tx.id)
                                           : onToggleDateLock(tx.date, !effectiveLocked)
                                       }
-                                      className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-card)]"
+                                      className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full text-[#6B7E7B] hover:bg-white"
                                       aria-label={
                                         effectiveLocked ? 'Buka kunci transaksi' : 'Kunci transaksi'
                                       }
                                     >
                                       {effectiveLocked ? (
                                         <Lock
-                                          className="w-3.5 h-3.5 text-[var(--accent)]"
+                                          className="w-3.5 h-3.5 text-[#005C47]"
                                           aria-hidden="true"
                                         />
                                       ) : (
                                         <Unlock
-                                          className="w-3.5 h-3.5 text-[var(--ink-muted)]"
+                                          className="w-3.5 h-3.5 text-[#6B7E7B]"
                                           aria-hidden="true"
                                         />
                                       )}
@@ -850,11 +850,11 @@ export function ArchiveFeedView({
       )}
 
       {/* Pintas ke Mode Tabel */}
-      <div className="pt-2 flex justify-center">
+      <div className="pt-1 flex justify-center">
         <button
           type="button"
           onClick={onSwitchToTable}
-          className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-[#DDD5BF] bg-[var(--surface-card)] hover:bg-[#FAF6EB] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--accent)] transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-[rgba(17,24,39,0.08)] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-[#F7FAF9] text-xs font-semibold text-[#4B5D5C] hover:text-[#005C47] transition-colors"
         >
           <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Buka Mode Tabel untuk Review Penuh</span>

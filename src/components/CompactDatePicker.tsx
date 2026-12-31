@@ -81,10 +81,10 @@ export function CompactDatePicker({
         onClick={handleToggle}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="w-full px-3 min-h-[40px] rounded-xl border border-[#DCE5E3] bg-[#F6FAF9] text-[16px] sm:text-sm font-semibold text-[#142323] inline-flex items-center justify-between gap-2 whitespace-nowrap tabular-nums hover:border-[#008C8D] disabled:opacity-60"
+        className="w-full h-10 px-3.5 rounded-full border border-[#005C47]/15 bg-[#F7FAF9] text-[16px] sm:text-sm font-semibold text-[#142323] inline-flex items-center justify-between gap-2 whitespace-nowrap tabular-nums appearance-none hover:bg-white hover:border-[#005C47]/35 focus:outline-none focus:bg-white focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15 transition-colors disabled:opacity-60"
       >
         <span className="whitespace-nowrap tabular-nums">{formatDDMMYY(value)}</span>
-        <CalendarDays className="w-4 h-4 text-[#008C8D] shrink-0" aria-hidden="true" />
+        <CalendarDays className="w-4 h-4 text-[#005C47] shrink-0" aria-hidden="true" />
       </button>
 
       {isOpen &&
@@ -98,14 +98,14 @@ export function CompactDatePicker({
             onClick={() => setIsOpen(false)}
           >
             <div
-              className="w-[min(340px,calc(100vw-2rem))] bg-white rounded-3xl border border-[#DCE5E3] shadow-[0_16px_40px_rgba(12,34,32,0.2)] p-4"
+              className="w-[min(340px,calc(100vw-2rem))] bg-white rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] p-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-3">
                 <button
                   type="button"
                   onClick={() => setViewMonth((m) => shiftMonthKey(m, -1))}
-                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[#142323] hover:bg-[#F1F6F5] active:scale-95 transition-transform"
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#005C47] hover:bg-[#ECFDF3] active:scale-95 transition-transform"
                   aria-label="Bulan sebelumnya"
                 >
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function CompactDatePicker({
                 <button
                   type="button"
                   onClick={() => setViewMonth((m) => shiftMonthKey(m, 1))}
-                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[#142323] hover:bg-[#F1F6F5] active:scale-95 transition-transform"
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#005C47] hover:bg-[#ECFDF3] active:scale-95 transition-transform"
                   aria-label="Bulan berikutnya"
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -147,10 +147,10 @@ export function CompactDatePicker({
                       type="button"
                       onClick={() => handleSelectDay(iso)}
                       aria-pressed={isSelected}
-                      className={`h-9 w-full rounded-xl text-xs font-semibold tabular-nums transition-colors ${
+                      className={`h-9 w-full rounded-full text-xs font-semibold tabular-nums transition-colors ${
                         isSelected
-                          ? 'bg-[#008C8D] text-white'
-                          : 'text-[#142323] hover:bg-[#F1F6F5] active:bg-[#008C8D]/20'
+                          ? 'bg-[#005C47] text-white'
+                          : 'text-[#142323] hover:bg-[#F4F7F6] active:bg-[#ECFDF3]'
                       }`}
                     >
                       {dayNum}
