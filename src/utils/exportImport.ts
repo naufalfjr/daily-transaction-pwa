@@ -8,6 +8,7 @@ import type {
 } from '../types/finance';
 import { formatMonthLabel } from './ledger';
 import { sanitizePresets, type TransactionPreset } from './presets';
+import { sanitizeSinkingFunds, type SinkingFund } from './sinkingFunds';
 
 function escapeCSV(val: string | number): string {
   const str = String(val);
@@ -175,7 +176,8 @@ export function buildBackupJSONFilename(now: Date = new Date()): string {
 export function serializeBackupJSON(
   state: LedgerState,
   now: Date = new Date(),
-  presets?: TransactionPreset[]
+  presets?: TransactionPreset[],
+  sinkingFunds?: SinkingFund[]
 ): string {
   const ts = getLocalTimestampParts(now);
   const payload: Record<string, unknown> = {
@@ -192,6 +194,9 @@ export function serializeBackupJSON(
   if (presets && presets.length > 0) {
     payload.presets = presets;
   }
+  if (sinkingFunds && sinkingFunds.length > 0) {
+    payload.sinkingFunds = sinkingFunds;
+  }
   return JSON.stringify(payload, null, 2);
 }
 
@@ -207,6 +212,18 @@ export function parseBackupPresets(rawText: string): TransactionPreset[] | undef
   }
 }
 
+export function parseBackupSinkingFunds(rawText: string): SinkingFund[] | undefined {
+  try {
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sinkingFunds)) {
+      return undefined;
+    }
+    return sanitizeSinkingFunds(parsed.sinkingFunds);
+  } catch {
+    return undefined;
+  }
+}
+
 const VALID_CATEGORIES = new Set<ExpenseCategoryCode>([
   'Kns',
   'Trs',
@@ -216,6 +233,7 @@ const VALID_CATEGORIES = new Set<ExpenseCategoryCode>([
   'Top',
   'Kes',
   'Slh',
+  'Tab',
 ]);
 
 function normalizeCategory(raw: unknown): ExpenseCategoryCode | undefined {
@@ -297,6 +315,9 @@ export function parseBackupJSON(rawText: string): LedgerState {
       account: t.account === 'mbank' || t.account === 'wallet' ? t.account : undefined,
       category: normalizeCategory(t.category),
       incomeTag: t.incomeTag === 'Gaji' || t.incomeTag === 'Lainnya' ? t.incomeTag : undefined,
+      ...(typeof t.linkedTargetId === 'string' && t.linkedTargetId.trim()
+        ? { linkedTargetId: t.linkedTargetId.trim() }
+        : {}),
       isLocked: Boolean(t.isLocked),
       createdAt: typeof t.createdAt === 'number' ? t.createdAt : Date.now(),
     };

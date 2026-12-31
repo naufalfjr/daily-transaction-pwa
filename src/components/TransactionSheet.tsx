@@ -14,6 +14,7 @@ import type {
 } from '../types/finance';
 import { formatCompactIDR, formatIDR, getTodayISO } from '../utils/ledger';
 import type { TransactionPreset } from '../utils/presets';
+import type { SinkingFund } from '../utils/sinkingFunds';
 import { CategoryIcon } from './CategoryIcon';
 import { CompactDatePicker } from './CompactDatePicker';
 
@@ -21,6 +22,7 @@ interface TransactionSheetProps {
   editingTx: Transaction | null;
   presetTx?: Transaction | null;
   presets?: TransactionPreset[];
+  sinkingFunds?: SinkingFund[];
   onOpenManagePresets?: () => void;
   isAutoLocked?: boolean;
   defaultDate?: string;
@@ -328,6 +330,7 @@ export function TransactionSheet({
   editingTx,
   presetTx = null,
   presets = [],
+  sinkingFunds = [],
   onOpenManagePresets,
   isAutoLocked = false,
   defaultDate,
@@ -351,11 +354,25 @@ export function TransactionSheet({
   const [account, setAccount] = useState<AccountType>(() => seed?.account ?? 'wallet');
   const [category, setCategory] = useState<ExpenseCategoryCode>(() => seed?.category ?? 'Kns');
   const [incomeTag, setIncomeTag] = useState<IncomeTag>(() => seed?.incomeTag ?? 'Lainnya');
+  const [linkedTargetId, setLinkedTargetId] = useState<string>(() => seed?.linkedTargetId ?? '');
   const [isLocked, setIsLocked] = useState<boolean>(() => editingTx?.isLocked ?? false);
   const [autoLockDismissed, setAutoLockDismissed] = useState<boolean>(false);
   const effectivelyLocked = isLocked || (isAutoLocked && !autoLockDismissed);
   const [adjustmentSign] = useState<1 | -1>(() => (seed && seed.amount < 0 ? -1 : 1));
   const [errorMsg, setErrorMsg] = useState<string>('');
+
+  const handleSelectTarget = (nextId: string) => {
+    setLinkedTargetId(nextId);
+    if (nextId) {
+      setCategory('Tab');
+      if (!title.trim()) {
+        const target = sinkingFunds.find((f) => f.id === nextId);
+        if (target) setTitle(`Tabungan · ${target.nama}`);
+      }
+    } else if (category === 'Tab') {
+      setCategory('Kns');
+    }
+  };
 
   const handleApplyPreset = (preset: TransactionPreset) => {
     setType(preset.type);
@@ -474,8 +491,16 @@ export function TransactionSheet({
         title: cleanTitle,
         amount: finalAmount,
         account: type === 'withdrawal' ? undefined : type === 'adjustment' ? 'wallet' : account,
-        category: type === 'expense' ? category : type === 'adjustment' ? 'Slh' : undefined,
+        category:
+          type === 'expense'
+            ? linkedTargetId
+              ? 'Tab'
+              : category
+            : type === 'adjustment'
+              ? 'Slh'
+              : undefined,
         incomeTag: type === 'income' ? incomeTag : undefined,
+        ...(type === 'expense' && linkedTargetId ? { linkedTargetId } : {}),
         isLocked,
       },
       editingTx?.id
@@ -981,8 +1006,41 @@ export function TransactionSheet({
                 )}
               </div>
 
+              {/* Pintu 1: Tambah ke Target (opsional, otomatis set kategori Tabungan) */}
+              {type === 'expense' && sinkingFunds.length > 0 && (
+                <div className="rounded-2xl bg-[#F4F7F6] border border-[rgba(17,24,39,0.06)] px-3.5 py-2 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="tx-linked-target"
+                      className="text-[12px] font-semibold text-[#142323] shrink-0"
+                    >
+                      Tambah ke Target
+                    </label>
+                    <select
+                      id="tx-linked-target"
+                      disabled={effectivelyLocked}
+                      value={linkedTargetId}
+                      onChange={(e) => handleSelectTarget(e.target.value)}
+                      className="max-w-[58%] h-8 px-3 rounded-full bg-white border border-[#005C47]/15 text-[16px] sm:text-xs font-semibold text-[#142323] focus:outline-none focus:border-[#005C47]/45 disabled:opacity-60"
+                    >
+                      <option value="">Tidak ada</option>
+                      {sinkingFunds.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.nama}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {linkedTargetId && (
+                    <p className="text-[10px] font-medium text-[#005C47]">
+                      Otomatis dicatat sebagai kategori Tabungan · di luar Total keluar Insight.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Kategori Pengeluaran */}
-              {type === 'expense' && (
+              {type === 'expense' && !linkedTargetId && (
                 <div>
                   <span className="block text-[11px] font-semibold text-[#4B5D5C] mb-1.5">Kategori</span>
                   <div className="grid grid-cols-2 gap-1.5">

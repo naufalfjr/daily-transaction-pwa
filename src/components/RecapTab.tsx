@@ -24,10 +24,12 @@ import {
   buildMonthlyCSV,
   parseBackupJSON,
   parseBackupPresets,
+  parseBackupSinkingFunds,
   serializeBackupJSON,
   shareOrDownloadFile,
 } from '../utils/exportImport';
 import type { TransactionPreset } from '../utils/presets';
+import type { SinkingFund } from '../utils/sinkingFunds';
 import {
   computeMonthlyLedger,
   formatIDR,
@@ -101,12 +103,14 @@ function CurrencyField({
 interface RecapTabProps {
   state: LedgerState;
   presets: TransactionPreset[];
+  sinkingFunds: SinkingFund[];
   selectedMonth: string;
   onChangeMonth: (monthKey: string) => void;
   onUpdateInitialBalance: (balance: InitialBalance) => void;
   onSetMonthlyCheckpoint: (monthKey: string, account: AccountType, amount: number | null) => void;
   onImportState: (nextState: LedgerState) => void;
   onImportPresets: (nextPresets: TransactionPreset[]) => void;
+  onImportSinkingFunds: (nextFunds: SinkingFund[]) => void;
   onOpenManagePresets: () => void;
 }
 
@@ -264,12 +268,14 @@ function MonthlyCheckpointGroup({
 export default function RecapTab({
   state,
   presets,
+  sinkingFunds,
   selectedMonth,
   onChangeMonth,
   onUpdateInitialBalance,
   onSetMonthlyCheckpoint,
   onImportState,
   onImportPresets,
+  onImportSinkingFunds,
   onOpenManagePresets,
 }: RecapTabProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -370,7 +376,7 @@ export default function RecapTab({
 
   const handleExportJSON = async () => {
     const now = new Date();
-    const json = serializeBackupJSON(state, now, presets);
+    const json = serializeBackupJSON(state, now, presets, sinkingFunds);
     const result = await shareOrDownloadFile(
       json,
       buildBackupJSONFilename(now),
@@ -392,17 +398,25 @@ export default function RecapTab({
       const text = await file.text();
       const parsed = parseBackupJSON(text);
       const importedPresets = parseBackupPresets(text);
+      const importedFunds = parseBackupSinkingFunds(text);
       onImportState(parsed);
       if (importedPresets) {
         onImportPresets(importedPresets);
       }
+      if (importedFunds) {
+        onImportSinkingFunds(importedFunds);
+      }
       setWalletDraft(String(parsed.initialBalance.wallet));
       setMbankDraft(String(parsed.initialBalance.mbank));
+      const extras: string[] = [];
+      if (importedPresets) extras.push(`${importedPresets.length} preset`);
+      if (importedFunds) extras.push(`${importedFunds.length} target`);
       setStatusMessage({
         type: 'success',
-        text: importedPresets
-          ? `Berhasil mengimpor ${parsed.transactions.length} transaksi & ${importedPresets.length} preset.`
-          : `Berhasil mengimpor ${parsed.transactions.length} transaksi.`,
+        text:
+          extras.length > 0
+            ? `Berhasil mengimpor ${parsed.transactions.length} transaksi, ${extras.join(', ')}.`
+            : `Berhasil mengimpor ${parsed.transactions.length} transaksi.`,
       });
     } catch (err) {
       setStatusMessage({

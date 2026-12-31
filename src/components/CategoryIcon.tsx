@@ -8,6 +8,7 @@ import {
   Scale,
   ShoppingBag,
   Smartphone,
+  Target,
   Utensils,
 } from 'lucide-react';
 import type { ExpenseCategoryCode, TransactionType } from '../types/finance';
@@ -43,6 +44,8 @@ export function CategoryIcon({ type, category, className = 'w-4 h-4' }: Category
       return <HeartPulse className={className} aria-hidden="true" />;
     case 'Slh':
       return <Scale className={className} aria-hidden="true" />;
+    case 'Tab':
+      return <Target className={className} aria-hidden="true" />;
     default:
       return <Utensils className={className} aria-hidden="true" />;
   }

@@ -57,6 +57,8 @@ export interface RealInsightResult extends InsightSampleDataset {
   prevMonthHasExpense: boolean;
   hasAnyTransactions: boolean;
   monthTxCount: number;
+  tabunganCount: number;
+  tabunganTotal: number;
 }
 
 export function buildRealInsightData(
@@ -65,8 +67,12 @@ export function buildRealInsightData(
 ): RealInsightResult {
   const ledger = computeMonthlyLedger(state, focusMonth);
   const monthTxs = ledger.monthTransactions;
+  const tabunganItems = monthTxs.filter(
+    (tx) => tx.type === 'expense' && tx.category === 'Tab'
+  );
+  const tabunganTotal = tabunganItems.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
   const monthExpenses = monthTxs.filter(
-    (tx) => tx.type === 'expense' && tx.category !== 'Slh'
+    (tx) => tx.type === 'expense' && tx.category !== 'Slh' && tx.category !== 'Tab'
   );
 
   // Jendela carousel 12 bulan berakhir di bulan transaksi terbaru (stabil saat user tap bar)
@@ -79,12 +85,15 @@ export function buildRealInsightData(
 
   const monthlyFlows: MonthlyFlowSample[] = visibleMonths.map((mKey) => {
     const summary = computeMonthlyLedger(state, mKey);
-    const net = summary.totalIncome - summary.totalExpense;
+    const expenseNonTab = summary.monthTransactions
+      .filter((tx) => tx.type === 'expense' && tx.category !== 'Slh' && tx.category !== 'Tab')
+      .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+    const net = summary.totalIncome - expenseNonTab;
     return {
       month: getShortMonthName(mKey),
       monthKey: mKey,
       income: summary.totalIncome,
-      expense: summary.totalExpense,
+      expense: expenseNonTab,
       net,
     };
   });
@@ -92,7 +101,10 @@ export function buildRealInsightData(
   // Hitung perubahan kategori vs bulan sebelumnya (dengan guard aman jika bulan lalu 0/kosong)
   const prevMonthKey = shiftMonthKey(focusMonth, -1);
   const prevLedger = computeMonthlyLedger(state, prevMonthKey);
-  const prevMonthHasExpense = prevLedger.totalExpense > 0;
+  const prevMonthExpenses = prevLedger.monthTransactions.filter(
+    (tx) => tx.type === 'expense' && tx.category !== 'Slh' && tx.category !== 'Tab'
+  );
+  const prevMonthHasExpense = prevMonthExpenses.length > 0;
 
   const currByCat = new Map<ExpenseCategoryCode, number>();
   const prevByCat = new Map<ExpenseCategoryCode, number>();
@@ -101,11 +113,9 @@ export function buildRealInsightData(
     const code = (tx.category ?? 'Kns') as ExpenseCategoryCode;
     currByCat.set(code, (currByCat.get(code) ?? 0) + Math.abs(tx.amount));
   }
-  for (const tx of prevLedger.monthTransactions) {
-    if (tx.type === 'expense' && tx.category !== 'Slh') {
-      const code = (tx.category ?? 'Kns') as ExpenseCategoryCode;
-      prevByCat.set(code, (prevByCat.get(code) ?? 0) + Math.abs(tx.amount));
-    }
+  for (const tx of prevMonthExpenses) {
+    const code = (tx.category ?? 'Kns') as ExpenseCategoryCode;
+    prevByCat.set(code, (prevByCat.get(code) ?? 0) + Math.abs(tx.amount));
   }
 
   const risingCategories: CategoryTrendSample[] = USER_EXPENSE_CATEGORIES.map(
@@ -185,6 +195,7 @@ export function buildRealInsightData(
     Top: 500_000,
     Kes: 400_000,
     Slh: 0,
+    Tab: 0,
   };
   const softBudgets: SoftBudgetSample[] = USER_EXPENSE_CATEGORIES.map((cat) => ({
     code: cat.code,
@@ -199,8 +210,9 @@ export function buildRealInsightData(
   const totalLiquidBalance = ledger.closingBalance.wallet + ledger.closingBalance.mbank;
 
   const activeExpenseDays = weekdayDates.size + weekendDates.size;
+  const totalRealExpense = monthExpenses.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
   const avgDailyExpense =
-    activeExpenseDays > 0 ? Math.round(ledger.totalExpense / activeExpenseDays) : 0;
+    activeExpenseDays > 0 ? Math.round(totalRealExpense / activeExpenseDays) : 0;
   const runwayDays =
     totalLiquidBalance > 0 && avgDailyExpense > 0
       ? Math.floor(totalLiquidBalance / avgDailyExpense)
@@ -234,5 +246,7 @@ export function buildRealInsightData(
     },
     hasAnyTransactions: monthTxs.length > 0,
     monthTxCount: monthTxs.length,
+    tabunganCount: tabunganItems.length,
+    tabunganTotal,
   };
 }

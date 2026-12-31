@@ -8,10 +8,16 @@ import { useLedgerStore } from './hooks/useLedgerStore';
 import type { Transaction } from './types/finance';
 import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
 import { loadPresets, savePresets, type TransactionPreset } from './utils/presets';
+import {
+  loadSinkingFunds,
+  saveSinkingFunds,
+  type SinkingFund,
+} from './utils/sinkingFunds';
 import { isEffectivelyLocked, isPastDate } from './utils/uiHelpers';
 
 const RecapTab = lazy(() => import('./components/RecapTab'));
 const InsightTab = lazy(() => import('./components/InsightTab'));
+const TargetsTab = lazy(() => import('./components/TargetsTab'));
 
 export function App() {
   const {
@@ -34,12 +40,36 @@ export function App() {
   const [cekActOpen, setCekActOpen] = useState<boolean>(false);
   const [presets, setPresets] = useState<TransactionPreset[]>(() => loadPresets());
   const [presetSheetOpen, setPresetSheetOpen] = useState<boolean>(false);
+  const [sinkingFunds, setSinkingFunds] = useState<SinkingFund[]>(() => loadSinkingFunds());
   // Override buka-kunci sementara untuk hari lewat (tidak merusak flag isLocked di localStorage)
   const [manualUnlockedDates, setManualUnlockedDates] = useState<Record<string, boolean>>({});
 
   const handleChangePresets = (next: TransactionPreset[]) => {
     setPresets(next);
     savePresets(next);
+  };
+
+  const handleChangeSinkingFunds = (next: SinkingFund[]) => {
+    setSinkingFunds(next);
+    saveSinkingFunds(next);
+  };
+
+  const adjustTargetBalance = (deltas: Record<string, number>) => {
+    const entries = Object.entries(deltas).filter(([, d]) => d !== 0);
+    if (entries.length === 0) return;
+    setSinkingFunds((prev) => {
+      const next = prev.map((f) => {
+        const delta = deltas[f.id];
+        if (!delta) return f;
+        return {
+          ...f,
+          terkumpulNominal: Math.max(0, f.terkumpulNominal + delta),
+          updatedAt: Date.now(),
+        };
+      });
+      saveSinkingFunds(next);
+      return next;
+    });
   };
 
   const handleToggleDateLock = (date: string, shouldLock: boolean) => {
@@ -96,12 +126,29 @@ export function App() {
     if (existingId) {
       const existing = state.transactions.find((t) => t.id === existingId);
       if (existing) {
+        // Sinkronisasi delta terkumpulNominal jika transaksi terhubung ke target
+        const deltas: Record<string, number> = {};
+        if (existing.linkedTargetId) {
+          deltas[existing.linkedTargetId] =
+            (deltas[existing.linkedTargetId] ?? 0) - Math.abs(existing.amount);
+        }
+        if (txInput.linkedTargetId) {
+          deltas[txInput.linkedTargetId] =
+            (deltas[txInput.linkedTargetId] ?? 0) + Math.abs(txInput.amount);
+        }
+        adjustTargetBalance(deltas);
+
         updateTransaction({
           ...existing,
           ...txInput,
         });
       }
     } else {
+      if (txInput.linkedTargetId) {
+        adjustTargetBalance({
+          [txInput.linkedTargetId]: Math.abs(txInput.amount),
+        });
+      }
       addTransaction(txInput);
     }
 
@@ -111,6 +158,16 @@ export function App() {
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
     });
+  };
+
+  const handleDeleteTransaction = (id: string) => {
+    const existing = state.transactions.find((t) => t.id === id);
+    if (existing?.linkedTargetId) {
+      adjustTargetBalance({
+        [existing.linkedTargetId]: -Math.abs(existing.amount),
+      });
+    }
+    deleteTransaction(id);
   };
 
   const handleSaveBulk = (items: Omit<Transaction, 'id' | 'createdAt'>[]) => {
@@ -147,7 +204,7 @@ export function App() {
             onChangeMonth={setSelectedMonth}
             onEditTransaction={handleEditTransaction}
             onDuplicateTransaction={handleDuplicateTransaction}
-            onDeleteTransaction={deleteTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
             onToggleTxLock={toggleTransactionLock}
             onToggleDateLock={handleToggleDateLock}
             onOpenAdd={handleOpenAdd}
@@ -164,6 +221,21 @@ export function App() {
           >
             <InsightTab state={state} />
           </Suspense>
+        ) : activeTab === 'target' ? (
+          <Suspense
+            fallback={
+              <div className="bg-[var(--surface-card)] rounded-3xl p-6 text-center text-xs text-[var(--ink-muted)]">
+                Memuat daftar target...
+              </div>
+            }
+          >
+            <TargetsTab
+              funds={sinkingFunds}
+              transactions={state.transactions}
+              onChangeFunds={handleChangeSinkingFunds}
+              onAddTransaction={addTransaction}
+            />
+          </Suspense>
         ) : (
           <Suspense
             fallback={
@@ -175,12 +247,14 @@ export function App() {
             <RecapTab
               state={state}
               presets={presets}
+              sinkingFunds={sinkingFunds}
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}
               onUpdateInitialBalance={updateInitialBalance}
               onSetMonthlyCheckpoint={setMonthlyCheckpoint}
               onImportState={importState}
               onImportPresets={handleChangePresets}
+              onImportSinkingFunds={handleChangeSinkingFunds}
               onOpenManagePresets={() => setPresetSheetOpen(true)}
             />
           </Suspense>
@@ -199,6 +273,7 @@ export function App() {
           editingTx={editingTx}
           presetTx={duplicateTx}
           presets={presets}
+          sinkingFunds={sinkingFunds}
           onOpenManagePresets={() => setPresetSheetOpen(true)}
           isAutoLocked={
             editingTx
@@ -212,7 +287,7 @@ export function App() {
           }}
           onSave={handleSaveTransaction}
           onSaveBulk={handleSaveBulk}
-          onDelete={deleteTransaction}
+          onDelete={handleDeleteTransaction}
         />
       )}
 
