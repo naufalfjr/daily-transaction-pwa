@@ -2,10 +2,12 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { BottomNav, type ActiveTab } from './components/BottomNav';
 import { CekActModal } from './components/CekActModal';
 import { DailyTab } from './components/DailyTab';
+import { PresetManagerSheet } from './components/PresetManagerSheet';
 import { TransactionSheet } from './components/TransactionSheet';
 import { useLedgerStore } from './hooks/useLedgerStore';
 import type { Transaction } from './types/finance';
 import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
+import { loadPresets, savePresets, type TransactionPreset } from './utils/presets';
 import { isEffectivelyLocked, isPastDate } from './utils/uiHelpers';
 
 const RecapTab = lazy(() => import('./components/RecapTab'));
@@ -28,9 +30,17 @@ export function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [sheetOpen, setSheetOpen] = useState<boolean>(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [duplicateTx, setDuplicateTx] = useState<Transaction | null>(null);
   const [cekActOpen, setCekActOpen] = useState<boolean>(false);
+  const [presets, setPresets] = useState<TransactionPreset[]>(() => loadPresets());
+  const [presetSheetOpen, setPresetSheetOpen] = useState<boolean>(false);
   // Override buka-kunci sementara untuk hari lewat (tidak merusak flag isLocked di localStorage)
   const [manualUnlockedDates, setManualUnlockedDates] = useState<Record<string, boolean>>({});
+
+  const handleChangePresets = (next: TransactionPreset[]) => {
+    setPresets(next);
+    savePresets(next);
+  };
 
   const handleToggleDateLock = (date: string, shouldLock: boolean) => {
     if (isPastDate(date)) {
@@ -63,11 +73,19 @@ export function App() {
 
   const handleOpenAdd = () => {
     setEditingTx(null);
+    setDuplicateTx(null);
     setSheetOpen(true);
   };
 
   const handleEditTransaction = (tx: Transaction) => {
+    setDuplicateTx(null);
     setEditingTx(tx);
+    setSheetOpen(true);
+  };
+
+  const handleDuplicateTransaction = (tx: Transaction) => {
+    setEditingTx(null);
+    setDuplicateTx(tx);
     setSheetOpen(true);
   };
 
@@ -128,6 +146,8 @@ export function App() {
             manualUnlockedDates={manualUnlockedDates}
             onChangeMonth={setSelectedMonth}
             onEditTransaction={handleEditTransaction}
+            onDuplicateTransaction={handleDuplicateTransaction}
+            onDeleteTransaction={deleteTransaction}
             onToggleTxLock={toggleTransactionLock}
             onToggleDateLock={handleToggleDateLock}
             onOpenAdd={handleOpenAdd}
@@ -154,11 +174,14 @@ export function App() {
           >
             <RecapTab
               state={state}
+              presets={presets}
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}
               onUpdateInitialBalance={updateInitialBalance}
               onSetMonthlyCheckpoint={setMonthlyCheckpoint}
               onImportState={importState}
+              onImportPresets={handleChangePresets}
+              onOpenManagePresets={() => setPresetSheetOpen(true)}
             />
           </Suspense>
         )}
@@ -172,18 +195,33 @@ export function App() {
 
       {sheetOpen && (
         <TransactionSheet
-          key={editingTx?.id ?? 'new'}
+          key={editingTx?.id ?? (duplicateTx ? `dup-${duplicateTx.id}` : 'new')}
           editingTx={editingTx}
+          presetTx={duplicateTx}
+          presets={presets}
+          onOpenManagePresets={() => setPresetSheetOpen(true)}
           isAutoLocked={
             editingTx
               ? !editingTx.isLocked && isEffectivelyLocked(editingTx, manualUnlockedDates)
               : false
           }
           onUnlockAutoDay={handleUnlockAutoDay}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => {
+            setSheetOpen(false);
+            setDuplicateTx(null);
+          }}
           onSave={handleSaveTransaction}
           onSaveBulk={handleSaveBulk}
           onDelete={deleteTransaction}
+        />
+      )}
+
+      {presetSheetOpen && (
+        <PresetManagerSheet
+          presets={presets}
+          transactions={state.transactions}
+          onChangePresets={handleChangePresets}
+          onClose={() => setPresetSheetOpen(false)}
         />
       )}
 

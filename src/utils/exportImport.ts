@@ -7,6 +7,7 @@ import type {
   Transaction,
 } from '../types/finance';
 import { formatMonthLabel } from './ledger';
+import { sanitizePresets, type TransactionPreset } from './presets';
 
 function escapeCSV(val: string | number): string {
   const str = String(val);
@@ -171,7 +172,11 @@ export function buildBackupJSONFilename(now: Date = new Date()): string {
   return `backup-kas-harian-${fileStamp}.json`;
 }
 
-export function serializeBackupJSON(state: LedgerState, now: Date = new Date()): string {
+export function serializeBackupJSON(
+  state: LedgerState,
+  now: Date = new Date(),
+  presets?: TransactionPreset[]
+): string {
   const ts = getLocalTimestampParts(now);
   const payload: Record<string, unknown> = {
     version: 1,
@@ -184,7 +189,22 @@ export function serializeBackupJSON(state: LedgerState, now: Date = new Date()):
   if (state.monthlyCheckpoints && Object.keys(state.monthlyCheckpoints).length > 0) {
     payload.monthlyCheckpoints = state.monthlyCheckpoints;
   }
+  if (presets && presets.length > 0) {
+    payload.presets = presets;
+  }
   return JSON.stringify(payload, null, 2);
+}
+
+export function parseBackupPresets(rawText: string): TransactionPreset[] | undefined {
+  try {
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.presets)) {
+      return undefined;
+    }
+    return sanitizePresets(parsed.presets);
+  } catch {
+    return undefined;
+  }
 }
 
 const VALID_CATEGORIES = new Set<ExpenseCategoryCode>([

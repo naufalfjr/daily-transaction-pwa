@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -22,9 +23,11 @@ import {
   buildBackupJSONFilename,
   buildMonthlyCSV,
   parseBackupJSON,
+  parseBackupPresets,
   serializeBackupJSON,
   shareOrDownloadFile,
 } from '../utils/exportImport';
+import type { TransactionPreset } from '../utils/presets';
 import {
   computeMonthlyLedger,
   formatIDR,
@@ -97,11 +100,14 @@ function CurrencyField({
 
 interface RecapTabProps {
   state: LedgerState;
+  presets: TransactionPreset[];
   selectedMonth: string;
   onChangeMonth: (monthKey: string) => void;
   onUpdateInitialBalance: (balance: InitialBalance) => void;
   onSetMonthlyCheckpoint: (monthKey: string, account: AccountType, amount: number | null) => void;
   onImportState: (nextState: LedgerState) => void;
+  onImportPresets: (nextPresets: TransactionPreset[]) => void;
+  onOpenManagePresets: () => void;
 }
 
 interface MonthlyCheckpointCardProps {
@@ -257,11 +263,14 @@ function MonthlyCheckpointGroup({
 
 export default function RecapTab({
   state,
+  presets,
   selectedMonth,
   onChangeMonth,
   onUpdateInitialBalance,
   onSetMonthlyCheckpoint,
   onImportState,
+  onImportPresets,
+  onOpenManagePresets,
 }: RecapTabProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [walletDraft, setWalletDraft] = useState<string>(String(state.initialBalance.wallet));
@@ -361,7 +370,7 @@ export default function RecapTab({
 
   const handleExportJSON = async () => {
     const now = new Date();
-    const json = serializeBackupJSON(state, now);
+    const json = serializeBackupJSON(state, now, presets);
     const result = await shareOrDownloadFile(
       json,
       buildBackupJSONFilename(now),
@@ -382,12 +391,18 @@ export default function RecapTab({
     try {
       const text = await file.text();
       const parsed = parseBackupJSON(text);
+      const importedPresets = parseBackupPresets(text);
       onImportState(parsed);
+      if (importedPresets) {
+        onImportPresets(importedPresets);
+      }
       setWalletDraft(String(parsed.initialBalance.wallet));
       setMbankDraft(String(parsed.initialBalance.mbank));
       setStatusMessage({
         type: 'success',
-        text: `Berhasil mengimpor ${parsed.transactions.length} transaksi.`,
+        text: importedPresets
+          ? `Berhasil mengimpor ${parsed.transactions.length} transaksi & ${importedPresets.length} preset.`
+          : `Berhasil mengimpor ${parsed.transactions.length} transaksi.`,
       });
     } catch (err) {
       setStatusMessage({
@@ -640,6 +655,27 @@ export default function RecapTab({
               />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenManagePresets}
+            className="w-full px-3.5 py-2.5 min-h-[48px] flex items-center justify-between gap-2.5 text-left hover:bg-[#F7FAF9] active:bg-[#EFF5F3] transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-[#ECFDF3] text-[#005C47] inline-flex items-center justify-center shrink-0">
+                <Bookmark className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <p className="text-[13px] font-semibold text-[#142323] leading-tight truncate">
+                Preset Transaksi
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-xs font-semibold text-[#4B5D5C] tabular-nums">
+                {presets.length} preset
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#8DA09C]" aria-hidden="true" />
+            </div>
+          </button>
         </div>
       </section>
 
