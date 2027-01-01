@@ -3,18 +3,24 @@ import {
   CheckCircle2,
   Pencil,
   Plus,
+  ShoppingCart,
   Target,
   Trash2,
+  WalletCards,
   X,
 } from 'lucide-react';
 import type { AccountType, Transaction } from '../types/finance';
 import { formatIDR, getTodayISO } from '../utils/ledger';
+import type { MonthlyPlanState } from '../utils/monthlyPlan';
+import type { ShoppingItem } from '../utils/shoppingList';
 import {
   computeAvgPositiveNetFlow,
   generateSinkingFundId,
   type FundPriority,
   type SinkingFund,
 } from '../utils/sinkingFunds';
+import { PlottingSubTab } from './PlottingSubTab';
+import { ShoppingSubTab } from './ShoppingSubTab';
 
 const SOFT_CARD_CLASS =
   'bg-white rounded-[24px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.06)]';
@@ -92,10 +98,18 @@ function formatETA(
 
 interface TargetsTabProps {
   funds: SinkingFund[];
+  plan: MonthlyPlanState;
+  shoppingList: ShoppingItem[];
   transactions: Transaction[];
   onChangeFunds: (next: SinkingFund[]) => void;
+  onChangePlan: (next: MonthlyPlanState) => void;
+  onChangeShoppingList: (next: ShoppingItem[]) => void;
   onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => void;
+  onAddTransactionsBulk: (txs: Omit<Transaction, 'id' | 'createdAt'>[]) => void;
+  onAdjustTargetBalance: (targetId: string, delta: number) => void;
 }
+
+type PlanSubTab = 'plotting' | 'target' | 'belanja';
 
 type SheetState =
   | { mode: 'create' }
@@ -104,10 +118,17 @@ type SheetState =
 
 export default function TargetsTab({
   funds,
+  plan,
+  shoppingList,
   transactions,
   onChangeFunds,
+  onChangePlan,
+  onChangeShoppingList,
   onAddTransaction,
+  onAddTransactionsBulk,
+  onAdjustTargetBalance,
 }: TargetsTabProps) {
+  const [subTab, setSubTab] = useState<PlanSubTab>('plotting');
   const [sheet, setSheet] = useState<SheetState | null>(null);
 
   const avgPositiveNet = useMemo(
@@ -140,26 +161,98 @@ export default function TargetsTab({
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Header */}
-      <header className="flex items-center justify-between gap-2 pt-0.5 px-0.5">
-        <div className="min-w-0">
+      {/* Header + Segmented Control Pill: Plotting | Target | Belanja */}
+      <header className="space-y-2.5 pt-0.5 px-0.5">
+        <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-bold tracking-[-0.02em] text-[#142323] truncate">
-            Target
+            {subTab === 'plotting'
+              ? 'Plotting'
+              : subTab === 'target'
+                ? 'Target'
+                : 'Belanja'}
           </h1>
-          <p className="text-[11px] text-[#4B5D5C] truncate">
-            Sinking Funds & Wishlist
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSheet({ mode: 'create' })}
-          className="h-9 px-3.5 rounded-full bg-[#005C47] hover:bg-[#004A39] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-colors"
+        <div
+          role="tablist"
+          aria-label="Pilih tampilan Plotting, Target, atau Belanja"
+          className="grid grid-cols-3 bg-white border border-[#005C47]/10 shadow-[0_1px_2px_rgba(12,34,32,0.05)] rounded-full p-0.5 w-full"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Target</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'plotting'}
+            onClick={() => setSubTab('plotting')}
+            className={`inline-flex items-center justify-center gap-1 px-2 h-8 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              subTab === 'plotting'
+                ? 'bg-[#005C47] text-white'
+                : 'text-[#4B5D5C] hover:text-[#142323]'
+            }`}
+          >
+            <WalletCards className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Plotting</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'target'}
+            onClick={() => setSubTab('target')}
+            className={`inline-flex items-center justify-center gap-1 px-2 h-8 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              subTab === 'target'
+                ? 'bg-[#005C47] text-white'
+                : 'text-[#4B5D5C] hover:text-[#142323]'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Target</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'belanja'}
+            onClick={() => setSubTab('belanja')}
+            className={`inline-flex items-center justify-center gap-1 px-2 h-8 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              subTab === 'belanja'
+                ? 'bg-[#005C47] text-white'
+                : 'text-[#4B5D5C] hover:text-[#142323]'
+            }`}
+          >
+            <ShoppingCart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Belanja</span>
+          </button>
+        </div>
       </header>
+
+      {subTab === 'plotting' ? (
+        <PlottingSubTab
+          plan={plan}
+          transactions={transactions}
+          sinkingFunds={funds}
+          onChangePlan={onChangePlan}
+          onAddTransaction={onAddTransaction}
+          onAdjustTargetBalance={onAdjustTargetBalance}
+        />
+      ) : subTab === 'belanja' ? (
+        <ShoppingSubTab
+          items={shoppingList}
+          onChangeItems={onChangeShoppingList}
+          onCheckoutTransactions={onAddTransactionsBulk}
+        />
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-[11px] text-[#4B5D5C] truncate">
+              Sinking Funds &amp; Wishlist
+            </p>
+            <button
+              type="button"
+              onClick={() => setSheet({ mode: 'create' })}
+              className="h-8 px-3.5 rounded-full bg-[#005C47] hover:bg-[#004A39] text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Target</span>
+            </button>
+          </div>
 
       {/* Ringkasan Atas (Hero Mars Sparkling) */}
       <section
@@ -350,6 +443,8 @@ export default function TargetsTab({
             setSheet(null);
           }}
         />
+      )}
+        </>
       )}
     </div>
   );

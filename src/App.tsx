@@ -7,7 +7,17 @@ import { TransactionSheet } from './components/TransactionSheet';
 import { useLedgerStore } from './hooks/useLedgerStore';
 import type { Transaction } from './types/finance';
 import { computeMonthlyLedger, getCurrentMonthKey } from './utils/ledger';
+import {
+  loadMonthlyPlan,
+  saveMonthlyPlan,
+  type MonthlyPlanState,
+} from './utils/monthlyPlan';
 import { loadPresets, savePresets, type TransactionPreset } from './utils/presets';
+import {
+  loadShoppingList,
+  saveShoppingList,
+  type ShoppingItem,
+} from './utils/shoppingList';
 import {
   loadSinkingFunds,
   saveSinkingFunds,
@@ -41,6 +51,8 @@ export function App() {
   const [presets, setPresets] = useState<TransactionPreset[]>(() => loadPresets());
   const [presetSheetOpen, setPresetSheetOpen] = useState<boolean>(false);
   const [sinkingFunds, setSinkingFunds] = useState<SinkingFund[]>(() => loadSinkingFunds());
+  const [monthlyPlan, setMonthlyPlan] = useState<MonthlyPlanState>(() => loadMonthlyPlan());
+  const [shoppingList, setShoppingList] = useState<ShoppingItem[]>(() => loadShoppingList());
   // Override buka-kunci sementara untuk hari lewat (tidak merusak flag isLocked di localStorage)
   const [manualUnlockedDates, setManualUnlockedDates] = useState<Record<string, boolean>>({});
 
@@ -52,6 +64,16 @@ export function App() {
   const handleChangeSinkingFunds = (next: SinkingFund[]) => {
     setSinkingFunds(next);
     saveSinkingFunds(next);
+  };
+
+  const handleChangeMonthlyPlan = (next: MonthlyPlanState) => {
+    setMonthlyPlan(next);
+    saveMonthlyPlan(next);
+  };
+
+  const handleChangeShoppingList = (next: ShoppingItem[]) => {
+    setShoppingList(next);
+    saveShoppingList(next);
   };
 
   const adjustTargetBalance = (deltas: Record<string, number>) => {
@@ -199,6 +221,7 @@ export function App() {
         {activeTab === 'daily' ? (
           <DailyTab
             state={state}
+            monthlyPlan={monthlyPlan}
             selectedMonth={selectedMonth}
             manualUnlockedDates={manualUnlockedDates}
             onChangeMonth={setSelectedMonth}
@@ -231,9 +254,19 @@ export function App() {
           >
             <TargetsTab
               funds={sinkingFunds}
+              plan={monthlyPlan}
+              shoppingList={shoppingList}
               transactions={state.transactions}
               onChangeFunds={handleChangeSinkingFunds}
+              onChangePlan={handleChangeMonthlyPlan}
+              onChangeShoppingList={handleChangeShoppingList}
               onAddTransaction={addTransaction}
+              onAddTransactionsBulk={(txs) => {
+                for (const tx of txs) addTransaction(tx);
+              }}
+              onAdjustTargetBalance={(targetId, delta) =>
+                adjustTargetBalance({ [targetId]: delta })
+              }
             />
           </Suspense>
         ) : (
@@ -248,6 +281,8 @@ export function App() {
               state={state}
               presets={presets}
               sinkingFunds={sinkingFunds}
+              monthlyPlan={monthlyPlan}
+              shoppingList={shoppingList}
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}
               onUpdateInitialBalance={updateInitialBalance}
@@ -255,6 +290,8 @@ export function App() {
               onImportState={importState}
               onImportPresets={handleChangePresets}
               onImportSinkingFunds={handleChangeSinkingFunds}
+              onImportMonthlyPlan={handleChangeMonthlyPlan}
+              onImportShoppingList={handleChangeShoppingList}
               onOpenManagePresets={() => setPresetSheetOpen(true)}
             />
           </Suspense>

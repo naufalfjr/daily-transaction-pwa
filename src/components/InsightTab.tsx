@@ -4,10 +4,9 @@ import {
   ChevronUp,
   Database,
   ShieldAlert,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { getCategoryColor, getCategoryMeta } from '../constants/categories';
-import type { ExpenseCategoryCode, LedgerState } from '../types/finance';
+import type { LedgerState } from '../types/finance';
 import {
   buildRealInsightData,
   getDefaultInsightFocusMonth,
@@ -15,69 +14,6 @@ import {
 import { getCurrentMonthKey } from '../utils/ledger';
 import { CategoryIcon } from './CategoryIcon';
 import { SpendingPaceCard } from './SpendingPaceCard';
-
-const BUDGET_STORAGE_KEY = 'kas_harian_insight_budgets_v1';
-const DEFAULT_WARNING_PCT = 80;
-
-const DEFAULT_BUDGET_TARGETS: Record<ExpenseCategoryCode, number> = {
-  Kns: 1_500_000,
-  Trs: 700_000,
-  Prb: 750_000,
-  Rmh: 1_000_000,
-  Tgh: 1_200_000,
-  Top: 500_000,
-  Kes: 400_000,
-  Slh: 0,
-  Tab: 0,
-};
-
-interface BudgetPreferences {
-  warningPct: number;
-  targets: Record<string, number>;
-}
-
-function loadBudgetPreferences(): BudgetPreferences {
-  const defaultTargets: Record<string, number> = { ...DEFAULT_BUDGET_TARGETS };
-  try {
-    const raw = localStorage.getItem(BUDGET_STORAGE_KEY);
-    if (!raw) return { warningPct: DEFAULT_WARNING_PCT, targets: defaultTargets };
-    const parsed = JSON.parse(raw) as Partial<BudgetPreferences>;
-    const warningPct =
-      typeof parsed.warningPct === 'number' &&
-      Number.isFinite(parsed.warningPct) &&
-      parsed.warningPct >= 1 &&
-      parsed.warningPct <= 100
-        ? Math.round(parsed.warningPct)
-        : DEFAULT_WARNING_PCT;
-    const targets: Record<string, number> = { ...defaultTargets };
-    if (parsed.targets && typeof parsed.targets === 'object') {
-      for (const [code, val] of Object.entries(parsed.targets)) {
-        if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
-          targets[code] = val;
-        }
-      }
-    }
-    return { warningPct, targets };
-  } catch {
-    return { warningPct: DEFAULT_WARNING_PCT, targets: defaultTargets };
-  }
-}
-
-function saveBudgetPreferences(prefs: BudgetPreferences): void {
-  try {
-    localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function clampWarningPct(raw: string): number {
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) return DEFAULT_WARNING_PCT;
-  const num = Number(digits);
-  if (!Number.isFinite(num) || num <= 0) return DEFAULT_WARNING_PCT;
-  return Math.min(100, Math.max(1, Math.round(num)));
-}
 
 const idr = new Intl.NumberFormat('id-ID', {
   style: 'currency',
@@ -104,37 +40,6 @@ const SOFT_CARD_CLASS =
 const SOFT_TILE_CLASS =
   'bg-[var(--surface-card)] rounded-[20px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_18px_-10px_rgba(15,23,42,0.06)]';
 
-function getBudgetStatus(
-  spent: number,
-  budget: number,
-  warningPct: number
-): {
-  label: string;
-  barColor: string;
-  textClass: string;
-} {
-  const pct = budget > 0 ? (spent / budget) * 100 : 0;
-  if (pct > 100) {
-    return {
-      label: 'Lewat',
-      barColor: '#C45246',
-      textClass: 'text-[#A63B30]',
-    };
-  }
-  if (pct >= warningPct) {
-    return {
-      label: 'Mendekati',
-      barColor: '#D97400',
-      textClass: 'text-[#9A4D06]',
-    };
-  }
-  return {
-    label: 'Aman',
-    barColor: '#005C47',
-    textClass: 'text-[#005C47]',
-  };
-}
-
 interface InsightTabProps {
   state: LedgerState;
 }
@@ -143,24 +48,6 @@ export default function InsightTab({ state }: InsightTabProps) {
   const [focusMonth, setFocusMonth] = useState<string>(() => getDefaultInsightFocusMonth(state));
   const [showAllMerchants, setShowAllMerchants] = useState<boolean>(false);
   const [advancedOpen, setAdvancedOpen] = useState<boolean>(false);
-  const [budgetEditorOpen, setBudgetEditorOpen] = useState<boolean>(false);
-  const [budgetPrefs, setBudgetPrefs] = useState<BudgetPreferences>(() =>
-    loadBudgetPreferences()
-  );
-
-  // Draft string state agar bebas bug loncat/macet saat menghapus & mengetik ulang angka
-  const [warningDraft, setWarningDraft] = useState<string>(() =>
-    String(loadBudgetPreferences().warningPct)
-  );
-  const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>(() => {
-    const initial = loadBudgetPreferences();
-    const drafts: Record<string, string> = {};
-    for (const [k, v] of Object.entries(initial.targets)) {
-      drafts[k] = String(v);
-    }
-    return drafts;
-  });
-  const [budgetSavedNotice, setBudgetSavedNotice] = useState<string>('');
 
   const barRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const carouselRef = useRef<HTMLDivElement | null>(null);
@@ -245,77 +132,6 @@ export default function InsightTab({ state }: InsightTabProps) {
   const weekendPct = patternTotal > 0 ? 100 - weekdayPct : 0;
   const visibleMerchants = showAllMerchants ? data.topMerchants : data.topMerchants.slice(0, 3);
 
-  const handleToggleBudgetEditor = () => {
-    setBudgetEditorOpen((prev) => {
-      const nextOpen = !prev;
-      if (nextOpen) {
-        setWarningDraft(String(budgetPrefs.warningPct));
-        const nextDrafts: Record<string, string> = {};
-        for (const item of data.softBudgets) {
-          nextDrafts[item.code] = String(budgetPrefs.targets[item.code] ?? item.budget);
-        }
-        setTargetDrafts(nextDrafts);
-        setBudgetSavedNotice('');
-      }
-      return nextOpen;
-    });
-  };
-
-  const commitBudgetPrefs = (nextPrefs: BudgetPreferences, notice?: string) => {
-    setBudgetPrefs(nextPrefs);
-    saveBudgetPreferences(nextPrefs);
-    setWarningDraft(String(nextPrefs.warningPct));
-    const syncedDrafts: Record<string, string> = {};
-    for (const [k, v] of Object.entries(nextPrefs.targets)) {
-      syncedDrafts[k] = String(v);
-    }
-    setTargetDrafts(syncedDrafts);
-    if (notice) setBudgetSavedNotice(notice);
-  };
-
-  const handleWarningBlur = () => {
-    const validPct = clampWarningPct(warningDraft);
-    commitBudgetPrefs({
-      ...budgetPrefs,
-      warningPct: validPct,
-    });
-  };
-
-  const handleTargetBlur = (code: ExpenseCategoryCode) => {
-    const digits = (targetDrafts[code] ?? '').replace(/\D/g, '');
-    const nextVal = digits ? Number(digits) : 0;
-    const validVal = Number.isFinite(nextVal) && nextVal >= 0 ? nextVal : 0;
-    commitBudgetPrefs({
-      ...budgetPrefs,
-      targets: {
-        ...budgetPrefs.targets,
-        [code]: validVal,
-      },
-    });
-  };
-
-  const handleSaveAllBudgets = (e: React.FormEvent) => {
-    e.preventDefault();
-    const validPct = clampWarningPct(warningDraft);
-    const nextTargets: Record<string, number> = { ...budgetPrefs.targets };
-    for (const item of data.softBudgets) {
-      const digits = (targetDrafts[item.code] ?? '').replace(/\D/g, '');
-      const val = digits ? Number(digits) : 0;
-      nextTargets[item.code] = Number.isFinite(val) && val >= 0 ? val : 0;
-    }
-    commitBudgetPrefs(
-      { warningPct: validPct, targets: nextTargets },
-      'Target & threshold berhasil disimpan.'
-    );
-  };
-
-  const handleResetBudgets = () => {
-    commitBudgetPrefs(
-      { warningPct: DEFAULT_WARNING_PCT, targets: { ...DEFAULT_BUDGET_TARGETS } },
-      'Dikembalikan ke target default.'
-    );
-  };
-
   const handleSelectBar = (monthKey?: string) => {
     if (dragStateRef.current.moved) {
       dragStateRef.current.moved = false;
@@ -329,7 +145,7 @@ export default function InsightTab({ state }: InsightTabProps) {
 
   const latestNetPositive = latestFlow.net >= 0;
 
-  // Hitung Estimasi Runway khusus untuk focusMonth
+  // Hitung Estimasi Runway khusus untuk focusMonth berbasis arus bersih bulan
   const monthlyRunway = useMemo(() => {
     const [yStr, mStr] = focusMonth.split('-');
     const daysInMonth = new Date(Number(yStr), Number(mStr), 0).getDate();
@@ -348,19 +164,11 @@ export default function InsightTab({ state }: InsightTabProps) {
           : 0;
 
     const realExpenseNonSlh = data.softBudgets.reduce((sum, item) => sum + item.spent, 0);
-    const totalBudgetTarget = data.softBudgets.reduce(
-      (sum, item) => sum + (budgetPrefs.targets[item.code] ?? item.budget),
-      0
-    );
-
-    const useBudgetBasis = totalBudgetTarget > 0;
-    const buffer = useBudgetBasis
-      ? totalBudgetTarget - realExpenseNonSlh
-      : Math.max(0, latestFlow.net);
-    const basisLabel = useBudgetBasis ? 'Basis: Sisa budget bulan' : 'Basis: Arus bersih bulan';
+    const buffer = Math.max(0, latestFlow.net);
+    const basisLabel = 'Basis: Arus bersih bulan';
 
     const burnRate = realExpenseNonSlh > 0 ? Math.round(realExpenseNonSlh / elapsedDays) : 0;
-    const isDeficit = buffer < 0 || (useBudgetBasis && totalBudgetTarget > 0 && buffer <= 0);
+    const isDeficit = latestFlow.net < 0;
     const runwayDays = isDeficit
       ? 0
       : burnRate > 0
@@ -383,7 +191,7 @@ export default function InsightTab({ state }: InsightTabProps) {
       isDeficit,
       statusText,
     };
-  }, [focusMonth, data.softBudgets, budgetPrefs.targets, latestFlow.net]);
+  }, [focusMonth, data.softBudgets, latestFlow.net]);
 
   return (
     <div className="space-y-3.5 pb-6">
@@ -777,173 +585,7 @@ export default function InsightTab({ state }: InsightTabProps) {
             )}
           </section>
 
-          {/* 6. Grid Budget Kategori (2 kolom) + Atur Target & Threshold */}
-          <section
-            aria-label="Budget kategori"
-            className={`${SOFT_CARD_CLASS} p-4 space-y-3`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[var(--ink-primary)] truncate">
-                  Budget Kategori
-                </h2>
-                <p className="text-[11px] text-[var(--ink-muted)] tabular-nums truncate">
-                  {focusLabel} · batas warning {budgetPrefs.warningPct}%
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-expanded={budgetEditorOpen}
-                onClick={handleToggleBudgetEditor}
-                className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  budgetEditorOpen
-                    ? 'bg-[#005C47] text-white'
-                    : 'bg-[#F4F7F6] text-[#142323] hover:bg-[#ECFDF3] hover:text-[#005C47]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Atur Target</span>
-              </button>
-            </div>
-
-            {budgetEditorOpen && (
-              <form
-                onSubmit={handleSaveAllBudgets}
-                className="rounded-2xl bg-[#F4F7F6] p-3 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="warning-threshold-input"
-                    className="text-[11px] font-semibold text-[var(--ink-primary)]"
-                  >
-                    Batas Warning (1–100%)
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      id="warning-threshold-input"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      value={warningDraft}
-                      onChange={(e) => {
-                        setWarningDraft(e.target.value.replace(/\D/g, ''));
-                        if (budgetSavedNotice) setBudgetSavedNotice('');
-                      }}
-                      onBlur={handleWarningBlur}
-                      placeholder="80"
-                      className="w-16 h-8 px-2.5 rounded-full bg-white border border-[#005C47]/15 text-[16px] font-bold text-center text-[var(--ink-primary)] tabular-nums focus:outline-none focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15"
-                    />
-                    <span className="text-xs font-semibold text-[var(--ink-muted)]">%</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-1.5">
-                  {data.softBudgets.map((item) => {
-                    const meta = getCategoryMeta(item.code);
-                    const draftVal =
-                      targetDrafts[item.code] ??
-                      String(budgetPrefs.targets[item.code] ?? item.budget);
-                    return (
-                      <div key={item.code} className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor={`budget-target-${item.code}`}
-                          className="text-xs font-medium text-[var(--ink-primary)] truncate"
-                        >
-                          {meta.shortLabel}
-                        </label>
-                        <input
-                          id={`budget-target-${item.code}`}
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          value={draftVal}
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, '');
-                            setTargetDrafts((prev) => ({ ...prev, [item.code]: digits }));
-                            if (budgetSavedNotice) setBudgetSavedNotice('');
-                          }}
-                          onBlur={() => handleTargetBlur(item.code)}
-                          className="w-32 h-8 px-3 rounded-full bg-white border border-[#005C47]/15 text-[16px] font-semibold text-right text-[var(--ink-primary)] tabular-nums focus:outline-none focus:border-[#005C47]/45 focus:ring-2 focus:ring-[#005C47]/15"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {budgetSavedNotice && (
-                  <p role="status" className="text-[11px] font-semibold text-[#005C47]">
-                    {budgetSavedNotice}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={handleResetBudgets}
-                    className="px-3.5 h-9 rounded-full bg-white border border-[rgba(17,24,39,0.08)] text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] shrink-0"
-                  >
-                    Default
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 h-9 rounded-full bg-[#005C47] text-white text-xs font-semibold hover:bg-[#004A39] active:scale-[0.98] transition-colors"
-                  >
-                    Simpan Target
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {data.softBudgets.map((item) => {
-                const meta = getCategoryMeta(item.code);
-                const targetVal = budgetPrefs.targets[item.code] ?? item.budget;
-                const status = getBudgetStatus(item.spent, targetVal, budgetPrefs.warningPct);
-                const exactPct = targetVal > 0 ? (item.spent / targetVal) * 100 : 0;
-                const pct = Math.min(100, Math.round(exactPct));
-                const realPct = Math.round(exactPct);
-                return (
-                  <div
-                    key={item.code}
-                    className="rounded-2xl bg-[#F4F7F6] p-3 space-y-2 min-w-0"
-                  >
-                    <div className="flex items-baseline justify-between gap-1.5 min-w-0">
-                      <span className="text-[12px] font-semibold text-[#142323] truncate">
-                        {meta.shortLabel}
-                      </span>
-                      <span
-                        className={`text-[11px] font-bold tabular-nums shrink-0 ${status.textClass}`}
-                      >
-                        {realPct}%
-                      </span>
-                    </div>
-                    <div className="relative h-1.5 rounded-full bg-white overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${pct}%`, backgroundColor: status.barColor }}
-                      />
-                      {/* Penanda visual batas warning (skala 0–100%) */}
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-0 bottom-0 w-px bg-[#142323]/40"
-                        style={{ left: `${budgetPrefs.warningPct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-1 text-[10px] min-w-0">
-                      <span className="text-[#4B5D5C] font-medium tabular-nums truncate">
-                        {formatCompact(item.spent)} / {formatCompact(targetVal)}
-                      </span>
-                      <span className={`font-semibold shrink-0 ${status.textClass}`}>
-                        {status.label}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 7. Mode Lanjutan (collapsible) */}
+          {/* 6. Mode Lanjutan (collapsible) */}
           <section className="bg-[#E6ECEA] rounded-[24px] overflow-hidden">
             <button
               type="button"

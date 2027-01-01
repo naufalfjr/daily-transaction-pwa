@@ -21,21 +21,35 @@ import {
   formatMonthLabel,
   formatNumber,
   getCurrentMonthKey,
+  getTodayISO,
   shiftMonthKey,
 } from '../utils/ledger';
+import type { MonthlyPlanState } from '../utils/monthlyPlan';
 import {
   isDateEffectivelyLocked,
   isEffectivelyLocked,
   matchesTransactionQuery,
 } from '../utils/uiHelpers';
-import type { LedgerState } from '../types/finance';
+import type { ExpenseCategoryCode, LedgerState } from '../types/finance';
 import { ArchiveFeedView } from './ArchiveFeedView';
 import { BalanceCards } from './BalanceCards';
 import { CategoryIcon } from './CategoryIcon';
 import { SwipeableTxRow } from './SwipeableTxRow';
 
+const DAILY_BUDGET_MODE_KEY = 'kas_harian_budget_mode_v1';
+type DailyBudgetMode = 'dynamic' | 'flat';
+
+function loadDailyBudgetMode(): DailyBudgetMode {
+  try {
+    return localStorage.getItem(DAILY_BUDGET_MODE_KEY) === 'flat' ? 'flat' : 'dynamic';
+  } catch {
+    return 'dynamic';
+  }
+}
+
 interface DailyTabProps {
   state: LedgerState;
+  monthlyPlan?: MonthlyPlanState;
   selectedMonth: string;
   manualUnlockedDates: Record<string, boolean>;
   onChangeMonth: (monthKey: string) => void;
@@ -169,6 +183,7 @@ function getTxAmountDisplay(tx: Transaction): { text: string; toneClass: string 
 
 export function DailyTab({
   state,
+  monthlyPlan,
   selectedMonth,
   manualUnlockedDates,
   onChangeMonth,
@@ -186,6 +201,16 @@ export function DailyTab({
   const [tableCollapsedDates, setTableCollapsedDates] = useState<Record<string, boolean>>({});
   const [feedExpandOverrides, setFeedExpandOverrides] = useState<Record<string, boolean>>({});
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
+  const [budgetMode, setBudgetMode] = useState<DailyBudgetMode>(() => loadDailyBudgetMode());
+
+  const handleToggleBudgetMode = (nextMode: DailyBudgetMode) => {
+    setBudgetMode(nextMode);
+    try {
+      localStorage.setItem(DAILY_BUDGET_MODE_KEY, nextMode);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const isCurrentMonth = selectedMonth === getCurrentMonthKey();
 
@@ -193,6 +218,57 @@ export function DailyTab({
     () => computeMonthlyLedger(state, selectedMonth),
     [state, selectedMonth]
   );
+
+  // Kalkulasi kartu strip "Budget Hari Ini" (hanya untuk bulan berjalan & jika ada pos variabel)
+  const dailyBudget = useMemo(() => {
+    if (!isCurrentMonth || !monthlyPlan) return null;
+    const varItems = monthlyPlan.planItems.filter((it) => it.jenis === 'variabel');
+    if (varItems.length === 0) return null;
+
+    const varCategories = new Set<ExpenseCategoryCode>(varItems.map((it) => it.kategori));
+    const totalVariabel = varItems.reduce((s, it) => s + it.nominal, 0);
+    if (totalVariabel <= 0) return null;
+
+    const todayISO = getTodayISO();
+    let terpakaiHariIni = 0;
+    let terpakaiSampaiKemarin = 0;
+
+    for (const tx of ledger.monthTransactions) {
+      if (tx.type !== 'expense') continue;
+      if (tx.category === 'Slh' || tx.category === 'Tab') continue;
+      const code = (tx.category ?? 'Kns') as ExpenseCategoryCode;
+      if (!varCategories.has(code)) continue;
+      const amt = Math.abs(tx.amount);
+      if (tx.date === todayISO) terpakaiHariIni += amt;
+      else if (tx.date < todayISO) terpakaiSampaiKemarin += amt;
+    }
+
+    const [yStr, mStr] = selectedMonth.split('-');
+    const daysInMonth = new Date(Number(yStr), Number(mStr), 0).getDate();
+    const todayDate = Number(todayISO.slice(8, 10));
+    const remainingDays = Math.max(1, daysInMonth - todayDate + 1);
+
+    const dynamicBudget = Math.max(
+      0,
+      Math.round((totalVariabel - terpakaiSampaiKemarin) / remainingDays)
+    );
+    const flatBudget = Math.round(totalVariabel / daysInMonth);
+    const activeBudget = budgetMode === 'dynamic' ? dynamicBudget : flatBudget;
+    const remainingToday = activeBudget - terpakaiHariIni;
+    const ratio = activeBudget > 0 ? (terpakaiHariIni / activeBudget) * 100 : terpakaiHariIni > 0 ? 101 : 0;
+    const barPct = Math.min(100, Math.round(ratio));
+    const barColor = ratio > 100 ? '#A63B30' : ratio >= 80 ? '#D97400' : '#005C47';
+
+    return {
+      terpakaiHariIni,
+      activeBudget,
+      dynamicBudget,
+      flatBudget,
+      remainingToday,
+      barPct,
+      barColor,
+    };
+  }, [isCurrentMonth, monthlyPlan, ledger.monthTransactions, selectedMonth, budgetMode]);
 
   const filteredTransactions = useMemo(
     () =>
@@ -320,6 +396,82 @@ const GROUP_CARD_CLASS =
         hasCheckpoint={ledger.hasCheckpoint}
         onOpenCekAct={onOpenCekAct}
       />
+
+      {/* Strip Ringkas "Budget Hari Ini" (hanya bulan berjalan & jika ada pos variabel di Plotting) */}
+      {dailyBudget && (
+        <section
+          aria-label="Budget hari ini"
+          className="bg-white rounded-[20px] border border-[rgba(17,24,39,0.06)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-3.5 py-2.5 space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-bold text-[#142323] whitespace-nowrap">
+                Budget Hari Ini
+              </span>
+              <div
+                role="group"
+                aria-label="Mode hitung budget harian"
+                className="inline-flex items-center bg-[#F4F7F6] rounded-full p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  aria-pressed={budgetMode === 'dynamic'}
+                  onClick={() => handleToggleBudgetMode('dynamic')}
+                  className={`px-2 h-5 rounded-full text-[9.5px] font-semibold transition-colors whitespace-nowrap ${
+                    budgetMode === 'dynamic'
+                      ? 'bg-[#005C47] text-white'
+                      : 'text-[#4B5D5C]'
+                  }`}
+                >
+                  Dinamis
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={budgetMode === 'flat'}
+                  onClick={() => handleToggleBudgetMode('flat')}
+                  className={`px-2 h-5 rounded-full text-[9.5px] font-semibold transition-colors whitespace-nowrap ${
+                    budgetMode === 'flat'
+                      ? 'bg-[#005C47] text-white'
+                      : 'text-[#4B5D5C]'
+                  }`}
+                >
+                  Tetap
+                </button>
+              </div>
+            </div>
+
+            <span className="text-[11px] font-semibold text-[#4B5D5C] tabular-nums whitespace-nowrap shrink-0">
+              <strong className="text-[#142323]">{formatIDR(dailyBudget.terpakaiHariIni)}</strong>
+              {' / '}
+              {formatIDR(dailyBudget.activeBudget)}
+            </span>
+          </div>
+
+          <div className="h-1.5 rounded-full bg-[#ECF1F0] overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${dailyBudget.barPct}%`, backgroundColor: dailyBudget.barColor }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums">
+            <span
+              className={`font-semibold ${
+                dailyBudget.remainingToday < 0 ? 'text-[#A63B30]' : 'text-[#005C47]'
+              }`}
+            >
+              {dailyBudget.remainingToday < 0
+                ? `Lewat ${formatIDR(Math.abs(dailyBudget.remainingToday))}`
+                : `Sisa ${formatIDR(dailyBudget.remainingToday)}`}
+            </span>
+            <span className="text-[#6B7E7B] font-medium">
+              {budgetMode === 'dynamic'
+                ? `Flat: ${formatIDR(dailyBudget.flatBudget)}/hr`
+                : `Dinamis: ${formatIDR(dailyBudget.dynamicBudget)}/hr`}
+            </span>
+          </div>
+        </section>
+      )}
 
       {/* Pencarian Transaksi (Feed & Tabel) */}
       {ledger.monthTransactions.length > 0 && (

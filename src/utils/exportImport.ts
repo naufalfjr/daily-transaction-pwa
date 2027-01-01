@@ -7,7 +7,9 @@ import type {
   Transaction,
 } from '../types/finance';
 import { formatMonthLabel } from './ledger';
+import { sanitizeMonthlyPlan, type MonthlyPlanState } from './monthlyPlan';
 import { sanitizePresets, type TransactionPreset } from './presets';
+import { sanitizeShoppingList, type ShoppingItem } from './shoppingList';
 import { sanitizeSinkingFunds, type SinkingFund } from './sinkingFunds';
 
 function escapeCSV(val: string | number): string {
@@ -177,7 +179,9 @@ export function serializeBackupJSON(
   state: LedgerState,
   now: Date = new Date(),
   presets?: TransactionPreset[],
-  sinkingFunds?: SinkingFund[]
+  sinkingFunds?: SinkingFund[],
+  monthlyPlan?: MonthlyPlanState,
+  shoppingList?: ShoppingItem[]
 ): string {
   const ts = getLocalTimestampParts(now);
   const payload: Record<string, unknown> = {
@@ -197,7 +201,42 @@ export function serializeBackupJSON(
   if (sinkingFunds && sinkingFunds.length > 0) {
     payload.sinkingFunds = sinkingFunds;
   }
+  if (
+    monthlyPlan &&
+    (monthlyPlan.planItems.length > 0 ||
+      Object.keys(monthlyPlan.monthlyIncomeByMonth).length > 0 ||
+      Object.keys(monthlyPlan.paidStatusByMonth).length > 0)
+  ) {
+    payload.monthlyPlan = monthlyPlan;
+  }
+  if (shoppingList && shoppingList.length > 0) {
+    payload.shoppingList = shoppingList;
+  }
   return JSON.stringify(payload, null, 2);
+}
+
+export function parseBackupShoppingList(rawText: string): ShoppingItem[] | undefined {
+  try {
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.shoppingList)) {
+      return undefined;
+    }
+    return sanitizeShoppingList(parsed.shoppingList);
+  } catch {
+    return undefined;
+  }
+}
+
+export function parseBackupMonthlyPlan(rawText: string): MonthlyPlanState | undefined {
+  try {
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.monthlyPlan || typeof parsed.monthlyPlan !== 'object') {
+      return undefined;
+    }
+    return sanitizeMonthlyPlan(parsed.monthlyPlan);
+  } catch {
+    return undefined;
+  }
 }
 
 export function parseBackupPresets(rawText: string): TransactionPreset[] | undefined {

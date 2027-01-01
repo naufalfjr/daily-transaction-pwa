@@ -55,6 +55,20 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
 
       <button
         type="button"
+        onClick={() => onSelectTab('target')}
+        aria-current={activeTab === 'target' ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
+          activeTab === 'target'
+            ? 'bg-[#008C8D]/12 text-[#008C8D]'
+            : 'text-[#4B5D5C] hover:text-[#142323]'
+        }`}
+      >
+        <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Rencana</span>
+      </button>
+
+      <button
+        type="button"
         onClick={() => onSelectTab('recap')}
         aria-current={activeTab === 'recap' ? 'page' : undefined}
         className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
@@ -65,20 +79,6 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAdd }: BottomNavProps)
       >
         <Settings2 className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Sistem</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onSelectTab('target')}
-        aria-current={activeTab === 'target' ? 'page' : undefined}
-        className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 rounded-full text-[10px] font-semibold whitespace-nowrap transition-colors ${
-          activeTab === 'target'
-            ? 'bg-[#008C8D]/12 text-[#008C8D]'
-            : 'text-[#4B5D5C] hover:text-[#142323]'
-        }`}
-      >
-        <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>Target</span>
       </button>
     </nav>
   );
