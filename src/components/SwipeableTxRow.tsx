@@ -45,6 +45,7 @@ export function SwipeableTxRow({
 
   const [dragOffset, setDragOffset] = useState<number | null>(null);
   const effectiveOffset = dragOffset !== null ? dragOffset : isOpen ? -ACTION_WIDTH : 0;
+  const showActions = Math.abs(effectiveOffset) > 2;
 
   // Tutup saat user tap di luar baris yang sedang terbuka
   useEffect(() => {
@@ -136,9 +137,11 @@ export function SwipeableTxRow({
       className="relative overflow-hidden select-none"
       style={{ touchAction: 'pan-y' }}
     >
-      {/* Tombol aksi di sisi kanan (terungkap saat geser ke kiri) */}
+      {/* Tombol aksi di sisi kanan (tersembunyi penuh saat offsetX === 0 agar tidak ada color bleed) */}
       <div
-        className="absolute inset-y-0 right-0 flex items-stretch"
+        className={`absolute inset-y-0 right-0 flex items-stretch overflow-hidden ${
+          showActions ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none'
+        }`}
         style={{ width: ACTION_WIDTH }}
         aria-hidden={!isOpen}
       >

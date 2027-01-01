@@ -23,12 +23,16 @@ import {
   buildBackupJSONFilename,
   buildMonthlyCSV,
   parseBackupJSON,
+  parseBackupMonthlyPlan,
   parseBackupPresets,
+  parseBackupShoppingList,
   parseBackupSinkingFunds,
   serializeBackupJSON,
   shareOrDownloadFile,
 } from '../utils/exportImport';
+import type { MonthlyPlanState } from '../utils/monthlyPlan';
 import type { TransactionPreset } from '../utils/presets';
+import type { ShoppingItem } from '../utils/shoppingList';
 import type { SinkingFund } from '../utils/sinkingFunds';
 import {
   computeMonthlyLedger,
@@ -104,6 +108,8 @@ interface RecapTabProps {
   state: LedgerState;
   presets: TransactionPreset[];
   sinkingFunds: SinkingFund[];
+  monthlyPlan: MonthlyPlanState;
+  shoppingList: ShoppingItem[];
   selectedMonth: string;
   onChangeMonth: (monthKey: string) => void;
   onUpdateInitialBalance: (balance: InitialBalance) => void;
@@ -111,6 +117,8 @@ interface RecapTabProps {
   onImportState: (nextState: LedgerState) => void;
   onImportPresets: (nextPresets: TransactionPreset[]) => void;
   onImportSinkingFunds: (nextFunds: SinkingFund[]) => void;
+  onImportMonthlyPlan: (nextPlan: MonthlyPlanState) => void;
+  onImportShoppingList: (nextItems: ShoppingItem[]) => void;
   onOpenManagePresets: () => void;
 }
 
@@ -269,6 +277,8 @@ export default function RecapTab({
   state,
   presets,
   sinkingFunds,
+  monthlyPlan,
+  shoppingList,
   selectedMonth,
   onChangeMonth,
   onUpdateInitialBalance,
@@ -276,6 +286,8 @@ export default function RecapTab({
   onImportState,
   onImportPresets,
   onImportSinkingFunds,
+  onImportMonthlyPlan,
+  onImportShoppingList,
   onOpenManagePresets,
 }: RecapTabProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -376,7 +388,14 @@ export default function RecapTab({
 
   const handleExportJSON = async () => {
     const now = new Date();
-    const json = serializeBackupJSON(state, now, presets, sinkingFunds);
+    const json = serializeBackupJSON(
+      state,
+      now,
+      presets,
+      sinkingFunds,
+      monthlyPlan,
+      shoppingList
+    );
     const result = await shareOrDownloadFile(
       json,
       buildBackupJSONFilename(now),
@@ -399,6 +418,8 @@ export default function RecapTab({
       const parsed = parseBackupJSON(text);
       const importedPresets = parseBackupPresets(text);
       const importedFunds = parseBackupSinkingFunds(text);
+      const importedPlan = parseBackupMonthlyPlan(text);
+      const importedShopping = parseBackupShoppingList(text);
       onImportState(parsed);
       if (importedPresets) {
         onImportPresets(importedPresets);
@@ -406,11 +427,19 @@ export default function RecapTab({
       if (importedFunds) {
         onImportSinkingFunds(importedFunds);
       }
+      if (importedPlan) {
+        onImportMonthlyPlan(importedPlan);
+      }
+      if (importedShopping) {
+        onImportShoppingList(importedShopping);
+      }
       setWalletDraft(String(parsed.initialBalance.wallet));
       setMbankDraft(String(parsed.initialBalance.mbank));
       const extras: string[] = [];
       if (importedPresets) extras.push(`${importedPresets.length} preset`);
       if (importedFunds) extras.push(`${importedFunds.length} target`);
+      if (importedPlan) extras.push(`${importedPlan.planItems.length} pos plotting`);
+      if (importedShopping) extras.push(`${importedShopping.length} barang belanja`);
       setStatusMessage({
         type: 'success',
         text:
